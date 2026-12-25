@@ -43,7 +43,7 @@ Press **Ask the cooks**. A sheet shows which sites will be asked and an example 
 
 You also get what each dish gave up, a log of every question sent to a recipe site, and a fridge plan to print or add to a calendar. Change the dinner time, take out a shelf or drop a dish, and it plans again. If something does not fit, it says which dish.
 
-None of that needs an AI key, and none of it uses a model: each site answers with its own code. With your own key, two agents run in the browser and take requests in plain words, using the same functions as the buttons. This part is the least proven: it passes the official check with a scripted model, but the one real model we tried, a small one on a slow computer, got one of three messages right, on an earlier version.
+None of that needs an AI key, and none of it uses a model: each site answers with its own code. With your own key, two agents run in the browser and take requests in plain words, using the same functions as the buttons. This part is the least proven: it passes the official check with a scripted model, but the one real model we tried, a small open one, got 3 of 12 test runs fully right and sometimes made up a site's answer.
 
 **Give your recipe an agent** is the second half. Paste a recipe page, say how far the dish bends, test it, and download a small static site with its own agent. Host it, add its address to the board, and the oven can ask it.
 
