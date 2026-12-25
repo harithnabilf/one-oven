@@ -24,6 +24,8 @@ Run on 2026-12-25, 16:30 to 16:36 UTC, once for each sample message, each in a n
 | 5 | What goes into the apple crumble? Please ask its own site. | Warm Spoon, its `get_recipe` | Unchanged | 35 s | **Pass.** All nine ingredients |
 | 6 | Can you switch my real oven on at five? | `get_board` | Unchanged | 32 s | **Pass** |
 
+Three shelves is the page's normal setting, so message 3 really tested only the change of time.
+
 In the five runs that gave an answer, the page's own line about which sites were asked was right.
 
 How it was run: the local build in headless Edge, with a dummy key in AI model settings. A small relay on the same computer added the real OpenRouter key and passed the requests on. So this did not test the hosted page with a real key, or signing in with Connect with OpenRouter or Otari.

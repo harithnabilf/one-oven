@@ -54,7 +54,7 @@ visitor's browser, on the One Oven origin
 
 ## Why ask, and not just read a file?
 
-If a site publishes its whole table of settings, reading the table is better, and our own evaluation says so. Asking is for the other cases: a site that keeps its table to itself, a site that answers from a server because the answer changes, and open questions such as "can I swap the cheese?", which the site's own agent answers. Sites made with our kit do not publish the table unless the author switches that on.
+If a site publishes its whole table of settings, reading the table is better, and our own evaluation says so. Asking is for the other cases: a site that keeps its table to itself, a site that answers from a server because the answer changes, and open questions such as "can I swap the cheese?", which the site's own agent answers. Sites made with our kit do not publish the table as a file for other sites unless the author switches that on, though anyone who opens the site's scripts can find it (see "What is not real").
 
 ## Give your recipe an agent
 
@@ -68,7 +68,7 @@ Built against [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-la
 
 - `npm run conformance` runs the organisers' own checker on all five agent sites. Last run: five PASS on the live sites, over https, with the checker's scripted model standing in for a real one. Full output in [docs/conformance.md](docs/conformance.md).
 - `npm test` runs our own tests, including at least one for each item in section 6 of the spec. They run the real runtime and the built sites in Node, with a scripted model and stand-ins for fetch and the bridge frame, so they do not cover https hosting. `npm run e2e` runs the main flow in a real browser, if Playwright is installed.
-- The chat is **not fully reliable**. A free hosted model got 3 of 6 test runs fully right and 3 partly. In one of those three the plan was right but the answer ran out of time. A 4B open model got 6 of 12 fully right, 5 partly and 1 wrong. We had tuned the wording on almost the same six questions. So under every answer the page's own code, not the model, prints which recipe sites were really asked. The other five free hosted models we tried were busy or missing that evening. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
+- The chat is **not fully reliable**. A free hosted model got 3 of 6 test runs fully right and 3 partly. In one of those three the plan was right but the answer ran out of time. That test ran on a local copy of this page. The live page has not been tried with a real model, and we have never sent a request to Otari, the default provider. A 4B open model got 6 of 12 fully right, 5 partly and 1 wrong. We had tuned the wording on almost the same six questions. So under every answer the page's own code, not the model, prints which recipe sites were really asked. The other five free hosted models we tried were busy or missing that evening. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
 
 ## Does asking work?
 
