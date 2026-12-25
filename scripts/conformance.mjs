@@ -46,7 +46,8 @@ async function officialRepo(pinned) {
     await mkdir(path.dirname(folder), { recursive: true });
     await rm(folder, { recursive: true, force: true });
     console.log(`Cloning ${REPO_URL}`);
-    run("git", ["clone", "--quiet", REPO_URL, folder]);
+    // Keep the line endings as published, also on Windows, or the comparison below finds false differences.
+    run("git", ["clone", "--quiet", "--config", "core.autocrlf=false", REPO_URL, folder]);
   }
   if (!given) run("git", ["-C", folder, "checkout", "--quiet", "--detach", pinned]);
   const head = run("git", ["-c", `safe.directory=${folder}`, "-C", folder, "rev-parse", "HEAD"]);

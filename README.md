@@ -6,6 +6,8 @@ With the sample dinner, 2 of 5 dishes fit from the printed recipes. After four s
 
 ![The oven after asking: five dishes at 180 degrees, all ready by 7:00](submission/screenshot-2-after.png)
 
+**Live:** [one-oven.harithnabilf.workers.dev](https://one-oven.harithnabilf.workers.dev/). Press **Ask the cooks**. No sign-in and no AI key.
+
 Video: VIDEO_URL
 
 ## Run it
@@ -64,9 +66,9 @@ The same function builds the four recipe sites in this repo. It is a separate, d
 
 Built against [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web) at commit `2775370b561495317472a1edaf879d1dbf28f353`, MVP Profile 0.3. The runtime in `vendor/` is that commit's, unmodified.
 
-- `npm run conformance` runs the organisers' own checker on all five agent sites. Last run: five PASS, on local http, with the checker's scripted model. Full output in [docs/conformance.md](docs/conformance.md).
+- `npm run conformance` runs the organisers' own checker on all five agent sites. Last run: five PASS on the live sites, over https, with the checker's scripted model standing in for a real one. Full output in [docs/conformance.md](docs/conformance.md).
 - `npm test` runs our own tests, including at least one for each item in section 6 of the spec. They run the real runtime and the built sites in Node, with a scripted model and stand-ins for fetch and the bridge frame, so they do not cover https hosting. `npm run e2e` runs the main flow in a real browser, if Playwright is installed.
-- The chat is **not reliable with a small model**. A 4B open model got 6 of 12 test runs fully right, 5 partly and 1 wrong, on the same six questions we used to tune the wording. So under every answer the page's own code, not the model, prints which recipe sites were really asked. No hosted model has been tried. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
+- The chat is **not fully reliable**. A free hosted model got 3 of 6 test runs fully right and 3 partly. In one of those three the plan was right but the answer ran out of time. A 4B open model got 6 of 12 fully right, 5 partly and 1 wrong. These are the same six questions we used to tune the wording. So under every answer the page's own code, not the model, prints which recipe sites were really asked. Free hosted models are also often busy. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
 
 ## Does asking work?
 
@@ -75,8 +77,9 @@ On 400 random dinners, each a mix of sample and synthetic recipes (63% synthetic
 ## Known limits
 
 - The official runtime shows a dialog only for actions marked irreversible. Section 3.1 of the spec asks for a review before every write, so this page adds its own short preview when an agent changes the dinner.
-- If a recipe site redirects its bridge page to another address, a browser follows it inside the hidden frame. The page then refuses to talk to it, so no question is sent, but that second address is contacted. The board's own manifest request refuses redirects. The official runtime's requests, used when an agent opens a recipe site's network, follow them.
+- If a recipe site redirects its bridge page to another origin, a browser follows it inside the hidden frame. The page then refuses to talk to it, so no question is sent, but that second origin is contacted. The board's own manifest request refuses redirects. The official runtime's requests, used when an agent opens a recipe site's network, follow them.
 - The planner handles one recipe per site and one oven with one temperature at a time.
+- We checked the page in Chromium, Chrome and Edge. Firefox and Safari have not been tried.
 
 ## What is not real
 

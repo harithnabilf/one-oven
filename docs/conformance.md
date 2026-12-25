@@ -1,10 +1,10 @@
 # Official conformance check
 
-Written by `node scripts/conformance.mjs`. Every status and message below is the output of the official checker, not ours.
+Written by `node scripts/conformance.mjs --live harithnabilf`. Every status and message below is the output of the official checker, not ours.
 
 - Checker: [conformance/check_site.mjs](https://github.com/cognizant-ai-labs/agentic-web/tree/2775370b561495317472a1edaf879d1dbf28f353/conformance), version 1.0.0, at commit `2775370b561495317472a1edaf879d1dbf28f353`.
-- Run: 2026-12-25T10:24:41.406Z, Chrome `Chrome/159.0.8154.112`, Node v22.24.0, as nobody, since Chrome's sandbox refuses root.
-- Sites: built by `scripts/build.mjs` and served on this computer, one origin each. This run does not test https hosting. After deploying, run it again with `--live`.
+- Run: 2026-12-25T16:27:32.280Z, Chrome `Chrome/159.0.8154.113`, Node v24.19.0, as the current user.
+- Sites: the deployed sites, over https.
 - Model: the checker plays the model from a script (`--scripted-only`). **No real model was called**, because no key was set. Set `CONFORMANCE_OTARI_API_KEY` and run it again to add that one request.
 - Official files in `vendor/agentify-website`: 60 compared with the pinned commit, all identical.
 
@@ -12,11 +12,11 @@ The Card Box is not in this list. It is an ordinary recipe page with no agent, o
 
 | Site | Address checked | Result | Checks |
 | --- | --- | --- | --- |
-| One Oven | http://127.0.0.1:9500/ | **PASS** | 1 warn, 1 info, 26 pass |
-| Crust & Crumb | http://localhost:9501/ | **PASS** | 1 warn, 2 info, 25 pass |
-| Allium House | http://localhost:9502/ | **PASS** | 1 warn, 2 info, 25 pass |
-| Rootbound | http://localhost:9503/ | **PASS** | 1 warn, 2 info, 25 pass |
-| Warm Spoon | http://localhost:9504/ | **PASS** | 1 warn, 2 info, 25 pass |
+| One Oven | https://one-oven.harithnabilf.workers.dev/ | **PASS** | 1 info, 27 pass |
+| Crust & Crumb | https://one-oven-crust-and-crumb.harithnabilf.workers.dev/ | **PASS** | 2 info, 26 pass |
+| Allium House | https://one-oven-allium-house.harithnabilf.workers.dev/ | **PASS** | 2 info, 26 pass |
+| Rootbound | https://one-oven-rootbound.harithnabilf.workers.dev/ | **PASS** | 2 info, 26 pass |
+| Warm Spoon | https://one-oven-warm-spoon.harithnabilf.workers.dev/ | **PASS** | 2 info, 26 pass |
 
 ## One Oven
 
@@ -24,15 +24,15 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
-| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found http://127.0.0.1:9500/agent-manifest.json. |
-| WARN | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses http on this computer, which is fine for testing. The published site must use https. |
-| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | http://127.0.0.1:9500/agent-manifest.json is a JSON object. |
+| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found https://one-oven.harithnabilf.workers.dev/agent-manifest.json. |
+| PASS | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses https. |
+| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | https://one-oven.harithnabilf.workers.dev/agent-manifest.json is a JSON object. |
 | PASS | M2 manifest.cors: Other sites can read agent-manifest.json (CORS) | §3.2, §3.3 | agent-manifest.json sends Access-Control-Allow-Origin "*". |
 | PASS | M3 manifest.networks: The manifest lists each network's name, front_man and hocon | §3.3 | Lists one_oven (front_man host, hocon ./one_oven.network.json). |
 | PASS | M4 manifest.router: The manifest names a default or BYOK LLM router | §3.3, §4 | Default router: https://api.otari.ai/api/v1. INFO: Neither publisher_funded nor mock is set, so the reference runtime asks the visitor for their own key before it calls the default router. |
 | PASS | M5 manifest.peer_policy: The manifest states a peer policy | §3.3 | allowed_peers lists 4 partner origins. |
-| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | http://127.0.0.1:9500/links.json is public JSON. |
-| PASS | N1 network.read: The network file is public | §3.3 | http://127.0.0.1:9500/one_oven.network.json (200). |
+| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | https://one-oven.harithnabilf.workers.dev/links.json is public JSON. |
+| PASS | N1 network.read: The network file is public | §3.3 | https://one-oven.harithnabilf.workers.dev/one_oven.network.json (200). |
 | PASS | N2 network.cors: Other sites can read the network file (CORS) | §3.2, §3.3 | The network file sends Access-Control-Allow-Origin "*". |
 | PASS | N3 network.parse: The network file is a JSON or HOCON object | §2, §3.3 | Parses as an object. |
 | PASS | N4 network.data_only: The network is resolved data | §2, §2.2 | No unresolved substitution or local file path. |
@@ -40,13 +40,13 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N6 network.front_agent: The manifest's front_man is an agent in the network | §1.2, §3.1, §3.3 | front_man "host" is an agent in the network. |
 | PASS | N7 network.model: At least one agent has instructions | §2.1, §6 | Agents with instructions: host, timekeeper. |
 | PASS | N8 network.references: Every tool an agent lists can be found | §2.1, §3.1 | Every tool is found: 1 agent call, 0 coded tools, 0 toolbox tools, 4 partner networks, 0 named links, 0 MCP servers, 8 site actions by name. INFO: Lists site actions by name: website_get_board, website_set_dinner, website_set_dish, website_start_over, website_plan_oven, website_get_board, website_ask_cook, website_make_plan. The spec does not say how a network names a site action, so Stage 1 accepts these names. |
-| PASS | N9 network.peers: Partner network URLs use HTTPS and end in a network name | §3.2 | Partners: http://localhost:9501/crust_and_crumb_kitchen, http://localhost:9502/allium_house_kitchen, http://localhost:9503/rootbound_kitchen, http://localhost:9504/warm_spoon_kitchen. |
+| PASS | N9 network.peers: Partner network URLs use HTTPS and end in a network name | §3.2 | Partners: https://one-oven-crust-and-crumb.harithnabilf.workers.dev/crust_and_crumb_kitchen, https://one-oven-allium-house.harithnabilf.workers.dev/allium_house_kitchen, https://one-oven-rootbound.harithnabilf.workers.dev/rootbound_kitchen, https://one-oven-warm-spoon.harithnabilf.workers.dev/warm_spoon_kitchen. |
 | PASS | N10 network.grounded: The site offers a grounded capability: MCP, a site action, or a coded or toolbox tool | §6 | site actions named by agents: website_get_board, website_set_dinner, website_set_dish, website_start_over, website_plan_oven, website_get_board, website_ask_cook, website_make_plan; site actions in the manifest's actions.agentTools: get_board, set_dinner, set_dish, ask_cook, make_plan, start_over, plan_oven. |
 | PASS | N11 network.private_context: Private-context allow rules name their fields | §2.1, §3.2, §5 | No agent passes private context to another (deny by default). |
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 9 model requests for api.otari.ai with the instructions of host, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 9 model requests for api.otari.ai with the instructions of host, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_board was offered to host, called, and its result came back. INFO: host lists the site action website_plan_oven in the files, but the page never offered it. That is expected when the action is offered only to partner sites through the action bridge; otherwise, check that the page registers it. INFO: The check's turns never reached timekeeper, so it can't say whether the page offers its tools: website_ask_cook, website_make_plan. This doesn't change the result. |
 | PASS | P4 page.asks: The page asks before an action marked irreversible | §3.1 | website_start_over is marked irreversible (on the reference panel's list). A dialog opened first. The check said no, and nothing was sent. |
@@ -59,15 +59,15 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
-| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found http://localhost:9501/agent-manifest.json. |
-| WARN | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses http on this computer, which is fine for testing. The published site must use https. |
-| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | http://localhost:9501/agent-manifest.json is a JSON object. |
+| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found https://one-oven-crust-and-crumb.harithnabilf.workers.dev/agent-manifest.json. |
+| PASS | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses https. |
+| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | https://one-oven-crust-and-crumb.harithnabilf.workers.dev/agent-manifest.json is a JSON object. |
 | PASS | M2 manifest.cors: Other sites can read agent-manifest.json (CORS) | §3.2, §3.3 | agent-manifest.json sends Access-Control-Allow-Origin "*". |
 | PASS | M3 manifest.networks: The manifest lists each network's name, front_man and hocon | §3.3 | Lists crust_and_crumb_kitchen (front_man recipe_author, hocon ./crust_and_crumb_kitchen.network.json). |
 | PASS | M4 manifest.router: The manifest names a default or BYOK LLM router | §3.3, §4 | Default router: https://api.otari.ai/api/v1. INFO: Neither publisher_funded nor mock is set, so the reference runtime asks the visitor for their own key before it calls the default router. |
 | PASS | M5 manifest.peer_policy: The manifest states a peer policy | §3.3 | The manifest lists no partner origin, so the reference runtime calls a partner only through a named link: at the address bound to it, or one the visitor enters. |
-| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | http://localhost:9501/links.json is public JSON. |
-| PASS | N1 network.read: The network file is public | §3.3 | http://localhost:9501/crust_and_crumb_kitchen.network.json (200). |
+| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | https://one-oven-crust-and-crumb.harithnabilf.workers.dev/links.json is public JSON. |
+| PASS | N1 network.read: The network file is public | §3.3 | https://one-oven-crust-and-crumb.harithnabilf.workers.dev/crust_and_crumb_kitchen.network.json (200). |
 | PASS | N2 network.cors: Other sites can read the network file (CORS) | §3.2, §3.3 | The network file sends Access-Control-Allow-Origin "*". |
 | PASS | N3 network.parse: The network file is a JSON or HOCON object | §2, §3.3 | Parses as an object. |
 | PASS | N4 network.data_only: The network is resolved data | §2, §2.2 | No unresolved substitution or local file path. |
@@ -81,7 +81,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with its generic search. INFO: The check typed its key in the key field its search found, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
 | INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
@@ -94,15 +94,15 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
-| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found http://localhost:9502/agent-manifest.json. |
-| WARN | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses http on this computer, which is fine for testing. The published site must use https. |
-| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | http://localhost:9502/agent-manifest.json is a JSON object. |
+| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found https://one-oven-allium-house.harithnabilf.workers.dev/agent-manifest.json. |
+| PASS | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses https. |
+| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | https://one-oven-allium-house.harithnabilf.workers.dev/agent-manifest.json is a JSON object. |
 | PASS | M2 manifest.cors: Other sites can read agent-manifest.json (CORS) | §3.2, §3.3 | agent-manifest.json sends Access-Control-Allow-Origin "*". |
 | PASS | M3 manifest.networks: The manifest lists each network's name, front_man and hocon | §3.3 | Lists allium_house_kitchen (front_man recipe_author, hocon ./allium_house_kitchen.network.json). |
 | PASS | M4 manifest.router: The manifest names a default or BYOK LLM router | §3.3, §4 | Default router: https://api.otari.ai/api/v1. INFO: Neither publisher_funded nor mock is set, so the reference runtime asks the visitor for their own key before it calls the default router. |
 | PASS | M5 manifest.peer_policy: The manifest states a peer policy | §3.3 | The manifest lists no partner origin, so the reference runtime calls a partner only through a named link: at the address bound to it, or one the visitor enters. |
-| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | http://localhost:9502/links.json is public JSON. |
-| PASS | N1 network.read: The network file is public | §3.3 | http://localhost:9502/allium_house_kitchen.network.json (200). |
+| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | https://one-oven-allium-house.harithnabilf.workers.dev/links.json is public JSON. |
+| PASS | N1 network.read: The network file is public | §3.3 | https://one-oven-allium-house.harithnabilf.workers.dev/allium_house_kitchen.network.json (200). |
 | PASS | N2 network.cors: Other sites can read the network file (CORS) | §3.2, §3.3 | The network file sends Access-Control-Allow-Origin "*". |
 | PASS | N3 network.parse: The network file is a JSON or HOCON object | §2, §3.3 | Parses as an object. |
 | PASS | N4 network.data_only: The network is resolved data | §2, §2.2 | No unresolved substitution or local file path. |
@@ -116,7 +116,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
 | INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
@@ -129,15 +129,15 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
-| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found http://localhost:9503/agent-manifest.json. |
-| WARN | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses http on this computer, which is fine for testing. The published site must use https. |
-| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | http://localhost:9503/agent-manifest.json is a JSON object. |
+| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found https://one-oven-rootbound.harithnabilf.workers.dev/agent-manifest.json. |
+| PASS | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses https. |
+| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | https://one-oven-rootbound.harithnabilf.workers.dev/agent-manifest.json is a JSON object. |
 | PASS | M2 manifest.cors: Other sites can read agent-manifest.json (CORS) | §3.2, §3.3 | agent-manifest.json sends Access-Control-Allow-Origin "*". |
 | PASS | M3 manifest.networks: The manifest lists each network's name, front_man and hocon | §3.3 | Lists rootbound_kitchen (front_man recipe_author, hocon ./rootbound_kitchen.network.json). |
 | PASS | M4 manifest.router: The manifest names a default or BYOK LLM router | §3.3, §4 | Default router: https://api.otari.ai/api/v1. INFO: Neither publisher_funded nor mock is set, so the reference runtime asks the visitor for their own key before it calls the default router. |
 | PASS | M5 manifest.peer_policy: The manifest states a peer policy | §3.3 | The manifest lists no partner origin, so the reference runtime calls a partner only through a named link: at the address bound to it, or one the visitor enters. |
-| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | http://localhost:9503/links.json is public JSON. |
-| PASS | N1 network.read: The network file is public | §3.3 | http://localhost:9503/rootbound_kitchen.network.json (200). |
+| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | https://one-oven-rootbound.harithnabilf.workers.dev/links.json is public JSON. |
+| PASS | N1 network.read: The network file is public | §3.3 | https://one-oven-rootbound.harithnabilf.workers.dev/rootbound_kitchen.network.json (200). |
 | PASS | N2 network.cors: Other sites can read the network file (CORS) | §3.2, §3.3 | The network file sends Access-Control-Allow-Origin "*". |
 | PASS | N3 network.parse: The network file is a JSON or HOCON object | §2, §3.3 | Parses as an object. |
 | PASS | N4 network.data_only: The network is resolved data | §2, §2.2 | No unresolved substitution or local file path. |
@@ -151,7 +151,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
 | INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
@@ -164,15 +164,15 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
-| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found http://localhost:9504/agent-manifest.json. |
-| WARN | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses http on this computer, which is fine for testing. The published site must use https. |
-| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | http://localhost:9504/agent-manifest.json is a JSON object. |
+| PASS | S1 site.url: The URL leads to a published agent-manifest.json | §3.2, §3.3 | Found https://one-oven-warm-spoon.harithnabilf.workers.dev/agent-manifest.json. |
+| PASS | S2 site.https: The site uses HTTPS | §3.2, §3.3 | Uses https. |
+| PASS | M1 manifest.read: agent-manifest.json is a public JSON object | §3.3 | https://one-oven-warm-spoon.harithnabilf.workers.dev/agent-manifest.json is a JSON object. |
 | PASS | M2 manifest.cors: Other sites can read agent-manifest.json (CORS) | §3.2, §3.3 | agent-manifest.json sends Access-Control-Allow-Origin "*". |
 | PASS | M3 manifest.networks: The manifest lists each network's name, front_man and hocon | §3.3 | Lists warm_spoon_kitchen (front_man recipe_author, hocon ./warm_spoon_kitchen.network.json). |
 | PASS | M4 manifest.router: The manifest names a default or BYOK LLM router | §3.3, §4 | Default router: https://api.otari.ai/api/v1. INFO: Neither publisher_funded nor mock is set, so the reference runtime asks the visitor for their own key before it calls the default router. |
 | PASS | M5 manifest.peer_policy: The manifest states a peer policy | §3.3 | The manifest lists no partner origin, so the reference runtime calls a partner only through a named link: at the address bound to it, or one the visitor enters. |
-| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | http://localhost:9504/links.json is public JSON. |
-| PASS | N1 network.read: The network file is public | §3.3 | http://localhost:9504/warm_spoon_kitchen.network.json (200). |
+| PASS | L1 links.read: links.json, when published, is public JSON | §3.3 | https://one-oven-warm-spoon.harithnabilf.workers.dev/links.json is public JSON. |
+| PASS | N1 network.read: The network file is public | §3.3 | https://one-oven-warm-spoon.harithnabilf.workers.dev/warm_spoon_kitchen.network.json (200). |
 | PASS | N2 network.cors: Other sites can read the network file (CORS) | §3.2, §3.3 | The network file sends Access-Control-Allow-Origin "*". |
 | PASS | N3 network.parse: The network file is a JSON or HOCON object | §2, §3.3 | Parses as an object. |
 | PASS | N4 network.data_only: The network is resolved data | §2, §2.2 | No unresolved substitution or local file path. |
@@ -186,7 +186,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
 | INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |

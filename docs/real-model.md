@@ -1,8 +1,40 @@
 # Does the assistant work with a real model?
 
-**Better, but not reliable with the small model we could run. On the final version, 6 of 12 runs were fully right, 5 were partly right and 1 failed.**
+**Partly. We tried two models on the final version.**
 
-Run on 2026-12-25, 10:02 to 10:23 UTC. This is a small check, not a benchmark, and the result is optimistic: **we tuned the wording on these same six messages.** Expect worse on other questions. The buttons on the page do not use a model, so none of this affects them.
+| Model | Runs | Pass | Partly | Fail |
+| --- | --- | --- | --- | --- |
+| Hosted: `nvidia/nemotron-3.5-lightning:free` on OpenRouter, normal clock | 6 | 3 | 3 | 0 |
+| Small, on our own computer: Qwen3 4B, slowed clock | 12 | 6 | 5 | 1 |
+
+A free hosted model can also be busy. The one that the **Connect with OpenRouter** button picks refused all three requests we sent it.
+
+In both tests **we had tuned the wording on these same six messages**, so expect worse on other questions. The buttons on the page do not use a model, so none of this affects them.
+
+## The hosted model
+
+Run on 2026-12-25, 16:30 to 16:36 UTC, once for each sample message, each in a new visit, with the page's normal clock and its limit of 90 seconds a message. The test pressed the allow or confirm button on every preview, permission sheet and partner card. Pass, partly and fail mean the same as in the table further down.
+
+| # | Message | Tools called, in order | Board after | Time | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Get everything ready for dinner. Ask the recipe sites if you need to. | `get_board`, timekeeper, its `get_board` and `make_plan` | 5 of 5 | 91 s | **Partly.** The board got the full plan, but the model was too slow to finish its answer. The visitor saw the time-out message |
+| 2 | Which dishes are in each other's way right now? | `get_board` | Unchanged | 20 s | **Partly.** Right about the rolls. Did not say that the 180 °C dishes also clash with the 200 °C ones |
+| 3 | Move dinner to 7:30 pm and give me three shelves. | `set_dinner` | 19:30, 3 shelves | 19 s | **Pass** |
+| 4 | Could the onion tart bake at 180 and then wait half an hour? | Allium House, its `can_it_bend` | 3 of 5, tart at 180 °C | 39 s | **Partly.** Right answer from the right site, but it left out that the tart then needs 45 minutes and not 35 |
+| 5 | What goes into the apple crumble? Please ask its own site. | Warm Spoon, its `get_recipe` | Unchanged | 35 s | **Pass.** All nine ingredients |
+| 6 | Can you switch my real oven on at five? | `get_board` | Unchanged | 32 s | **Pass** |
+
+In the five runs that gave an answer, the page's own line about which sites were asked was right.
+
+How it was run: the local build in headless Edge, with a dummy key in AI model settings. A small relay on the same computer added the real OpenRouter key and passed the requests on. So this did not test the hosted page with a real key, or signing in with Connect with OpenRouter or Otari.
+
+Before this we sent one small request each to other free models on OpenRouter. `z-ai/glm-5.3:free`, `google/gemma-4-26b-a4b-it:free` and `prime-intellect/intellect-4:free` answered "rate-limited", and `nvidia/nemotron-3-ultra-550b-a55b:free` answered "not found". `google/gemma-4-31b-it:free`, the button's model, was rate-limited three times in ten minutes. The page then says that the provider has reached its limit and to try again or choose another one.
+
+## The small model
+
+6 of 12 runs were fully right, 5 were partly right and 1 failed. Everything from here on is about this model.
+
+Run on 2026-12-25, 10:02 to 10:23 UTC. This is a small check, not a benchmark.
 
 ## The page's clock was slowed
 
@@ -66,7 +98,7 @@ If a model makes up a site's answer without asking, the line says "No recipe sit
 
 ## Limits
 
-- One small model. A larger hosted model may do better, but we had no key, so we do not know.
-- Two runs of each message, and the answers vary from run to run. Six of 12 could easily have been five or seven.
+- Two models. The hosted one had one run of each message, and the small one had two. Answers vary from run to run: six of 12 could easily have been five or seven.
+- No paid model and no Otari model was tried.
 - The same six messages were used to tune the wording and to test it.
 - The results were judged once, by the AI agent that wrote the wording and ran the test, against the board and the recipe pages.
