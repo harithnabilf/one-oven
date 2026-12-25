@@ -6,7 +6,7 @@
  * any other request.
  */
 
-import { validateFlex, canItBend } from "../kit/flex.mjs";
+import { RANGE, validateFlex, canItBend } from "../kit/flex.mjs";
 import { fromJsonLd, makeSite, networkName } from "../kit/site.mjs";
 import { zip } from "../kit/zip.mjs";
 
@@ -194,12 +194,14 @@ class PublishPage {
   /** Forget the recipe and go back to one empty printed row and one empty bend. */
   reset() {
     this.recipe = null;
+    this.fromSample = false;
     this.name = "";
     this.site = "";
     this.rows = [this.blankRow(), this.blankRow()];
     this.limit = { min_temp_c: null, max_temp_c: null, text: "" };
     this.limitEdited = { min_temp_c: false, max_temp_c: false };
     this.touched.clear();
+    this.say("download-status", "");
   }
 
   blankRow() {
@@ -279,8 +281,10 @@ class PublishPage {
 
   /** Load the sample recipe page and the settings its author declared. */
   useSample() {
+    this.reset();
     $("source").value = SAMPLE_JSON_LD;
     this.readSource();
+    this.fromSample = true;
     this.rows = [this.rows[0], ...SAMPLE_FLEX.bends.map((bend) => ({ ...this.blankRow(), ...bend }))];
     this.limit = { ...SAMPLE_FLEX.limit };
     this.limitEdited = { min_temp_c: true, max_temp_c: true };
@@ -295,6 +299,8 @@ class PublishPage {
       this.say("found", "");
       return;
     }
+    // The sample's settings belong to the sample, so they never carry over to another recipe.
+    if (this.fromSample) this.reset();
     const recipe = fromJsonLd(text);
     if (!recipe.name && !recipe.steps.length && !recipe.ingredients.length) {
       this.recipe = null;
@@ -379,6 +385,19 @@ class PublishPage {
     return { origin: url.origin };
   }
 
+  /** What is wrong with one number of a setting, or an empty string. The ranges are kit/flex.mjs's own. */
+  numberProblem(key, value) {
+    const [low, high] = { temp_c: RANGE.temp_c, minutes: RANGE.minutes, rest_max_min: RANGE.rest_min }[key];
+    const fits = Number.isInteger(value) && value >= low && value <= high;
+    if (key === "temp_c") {
+      if (value === null) return "Add a temperature.";
+      return fits ? "" : `Use a temperature from ${this.temp(low)} to ${this.temp(high)}.`;
+    }
+    const label = key === "minutes" ? "time in the oven" : "longest wait";
+    if (value === null) return `Add the ${label}.`;
+    return fits && value % 5 === 0 ? "" : `Give the ${label} in steps of 5 minutes, from ${low} to ${high}.`;
+  }
+
   /**
    * Find every problem, field by field.
    *
@@ -388,16 +407,11 @@ class PublishPage {
     const found = new Map();
     if (!slug(this.name)) found.set("name", "Give the recipe a name.");
     if (!slug(this.site)) found.set("site", "Give your site a name.");
-    const labels = { temp_c: "a temperature", minutes: "the minutes", rest_max_min: "the longest wait" };
     this.rows.forEach((row, index) => {
       if (index > 0 && !this.bends().includes(row)) return;
       for (const key of NUMBERS) {
-        const value = row[key];
-        const field = `row.${index}.${key}`;
-        if (value === null) found.set(field, `Add ${labels[key]}.`);
-        else if (key === "temp_c" && (value < 100 || value > 260)) found.set(field, `Use a temperature from ${this.temp(100)} to ${this.temp(260)}.`);
-        else if (key === "minutes" && (value < 5 || value % 5)) found.set(field, "Use baking minutes in steps of 5.");
-        else if (key === "rest_max_min" && (value < 0 || value % 5)) found.set(field, "Use a wait in steps of 5 minutes. 0 is fine.");
+        const wrong = this.numberProblem(key, row[key]);
+        if (wrong) found.set(`row.${index}.${key}`, wrong);
       }
       const twin = this.rows.findIndex((other) => other.temp_c !== null && other.temp_c === row.temp_c && other.minutes === row.minutes && other.rest_max_min === row.rest_max_min);
       if (twin < index && twin >= 0) found.set(`row.${index}.temp_c`, "This is the same as a setting above.");
@@ -561,9 +575,9 @@ class PublishPage {
     return found;
   }
 
-  /** Settings that are complete enough to answer with. */
+  /** Settings that are complete and valid, so the agent could answer with them. */
   settings() {
-    return [this.rows[0], ...this.bends()].filter((row) => NUMBERS.every((key) => row[key] !== null));
+    return [this.rows[0], ...this.bends()].filter((row) => NUMBERS.every((key) => !this.numberProblem(key, row[key])));
   }
 
   /** Stretch the temperature slider to cover the recipe, and mark the declared settings on it. */
@@ -594,6 +608,7 @@ class PublishPage {
       const flex = this.flex();
       const keep = ({ temp_c, minutes, rest_max_min, note }) => ({ temp_c, minutes, rest_max_min, ...(note ? { note } : {}) });
       flex.bends = complete.slice(1).map(keep);
+      if (!this.limit.text) delete flex.limit;
       try {
         answer = canItBend(flex, asked);
       } catch {
@@ -601,9 +616,10 @@ class PublishPage {
       }
     }
     const shelf = $("shelf");
-    shelf.hidden = !answer;
     if (!answer) {
-      $("says").textContent = this.recipe ? "Finish the printed line in step 2 and it answers here." : "Paste a recipe, or use the sample, and it answers here.";
+      this.place($("block"), 100, 0, "");
+      this.place($("wait"), 100, 0, "");
+      $("says").textContent = this.recipe ? "Finish the \u201cAs printed\u201d line in step 2 and it answers here." : "Paste a recipe, or use the sample, and it answers here.";
       $("offer").textContent = "";
       document.querySelector(".glass").style.removeProperty("--glow");
       return;
@@ -612,7 +628,7 @@ class PublishPage {
     const { offer } = answer;
     const lead = answer.answer === "yes" ? "It fits" : answer.answer === "counter" ? "It offers instead" : "It stays as printed";
     const inUnit = this.unit === "f" ? `${this.temp(offer.temp_c)} (${offer.temp_c} °C)` : this.temp(offer.temp_c);
-    $("offer").textContent = `${lead}: ${inUnit}, ${offer.minutes} min in the oven, waits up to ${offer.rest_max_min} min.`;
+    $("offer").textContent = `${lead}: ${inUnit}, ${offer.minutes} min in the oven, ${offer.rest_max_min ? `waits up to ${offer.rest_max_min} min` : "then straight to the table"}.`;
     const rest = Math.min(asked.rest_min, offer.rest_max_min);
     const scale = 100 / Math.max(120, offer.minutes + rest);
     paintHeat(shelf, offer.temp_c);

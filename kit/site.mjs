@@ -234,7 +234,7 @@ function cssValue(value, fallback) {
 
 /** Turn a site name into a network name: "Allium House" -> "allium_house_kitchen". */
 export function networkName(brand) {
-  const base = String(brand).normalize("NFKD").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "_").replace(/^[_\d]+|_+$/g, "");
+  const base = String(brand).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "_").replace(/^[_\d]+|_+$/g, "");
   return `${(base || "my_recipe").slice(0, 40)}_kitchen`;
 }
 
@@ -384,7 +384,7 @@ function assistantSection(brand) {
   <h2 id="assistant-heading">Ask in your own words</h2>
   <p>Questions about swaps, tins or preparing ahead go to this recipe's own agent.</p>
   <details id="assistant-panel">
-    <summary>Open the ${html(brand)} assistant</summary>
+    <summary>The ${html(brand)} assistant</summary>
     <p class="assistant-note">Your messages and this page's data go to the AI provider you choose below. Your key stays in this browser.</p>
     <p id="assistant-status" role="status">Connecting the assistant. If this message stays, it could not load, and the form above still works.</p>
     <div id="agent-app">

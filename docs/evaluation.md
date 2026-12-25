@@ -36,7 +36,7 @@ This file is written by that command. Every number except the times is the same 
 - **It ended with fewer dishes than the ceiling in 6 of 400 dinners (1.5%)**, 6 dishes in all.
   - 4: It reached the limit of questions.
   - 1: The better plan needs a temperature that was not on the board, so nobody asked about it.
-  - 1: The recipe bakes faster than the page dared to hope, so the question looked pointless.
+  - 1: The recipe had a faster option than the page guessed or was told about, so it never asked for it.
 - It stops asking as soon as every dish fits, or no answer could add a dish. So with the same number of dishes, its plan bent more dishes than the ceiling in 5 dinners, and had the same bends but a longer total rest in 19.
 - In 52 dinners it asked at least one question and gained nothing.
 - It hit the limit of 12 questions in 50 dinners.
@@ -49,15 +49,15 @@ Dinners it lost. Look at one with `node scripts/evaluate.mjs --seed 1900 --case 
 | 19 | 5 | 1 | 2 | 6 | The better plan needs a temperature that was not on the board, so nobody asked about it. |
 | 160 | 6 | 3 | 4 | 12 | It reached the limit of questions. |
 | 197 | 7 | 2 | 3 | 12 | It reached the limit of questions. |
-| 253 | 6 | 3 | 4 | 9 | The recipe bakes faster than the page dared to hope, so the question looked pointless. |
+| 253 | 6 | 3 | 4 | 9 | The recipe had a faster option than the page guessed or was told about, so it never asked for it. |
 | 343 | 6 | 3 | 4 | 12 | It reached the limit of questions. |
 
 ## Time
 
 | | Median | 95th percentile | Slowest |
 | --- | --- | --- | --- |
-| One exact plan, every option known | 0.05 ms | 0.14 ms | 0.50 ms |
-| All the planning in one `negotiate()` (no network) | 1.62 ms | 13.5 ms | 70.5 ms |
+| One exact plan, every option known | 0.05 ms | 0.15 ms | 0.70 ms |
+| All the planning in one `negotiate()` (no network) | 1.69 ms | 13.1 ms | 98.3 ms |
 
 Every plan above was proved best by the solver. None hit the search limit.
 

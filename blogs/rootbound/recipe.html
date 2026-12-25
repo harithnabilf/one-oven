@@ -108,8 +108,10 @@
     .plate { grid-template-columns: 1fr 1fr; } .plate p:nth-child(3) { border-left: 0; }
     .plate p:nth-child(n+3) { border-top: 1px solid #ddd8cd; }
     .list { columns: 1; } .steps { grid-template-columns: 1fr; }
-    .bed svg { width: 1200px; margin-left: calc(50% - 600px); } .bed { overflow: hidden; }
-    .plants { opacity: .28; }
+    /* On a phone the first three plants show, and the title goes under them. */
+    .bed { overflow: hidden; } .bed svg { width: 1200px; margin-left: calc(50% - 205px); }
+    .brand { top: 6px; }
+    .title { position: static; transform: none; width: auto; padding: 0 20px 64px; }
   }
 </style>
 </head>

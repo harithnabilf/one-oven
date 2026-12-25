@@ -126,7 +126,7 @@ export class Partners {
       this.clients.set(base, (async () => {
         const { ActionBridgeClient, sameOriginAsset } = await import("../runtime/action-transport.js");
         this.note(partner, "Opened agent-manifest.json and the action bridge");
-        const response = await fetch(`${base}/agent-manifest.json`, { credentials: "omit", referrerPolicy: "origin" });
+        const response = await fetch(`${base}/agent-manifest.json`, { credentials: "omit" }).catch(() => { throw new Error(`${partner.site} could not be reached.`); });
         if (!response.ok) throw new Error(`${partner.site} has no agent manifest.`);
         const manifest = await response.json();
         if (manifest.actions?.version !== 1 || !manifest.actions.bridge) throw new Error(`${partner.site} shares no actions.`);

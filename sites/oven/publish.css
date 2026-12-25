@@ -104,7 +104,7 @@ main { max-width: 1760px; margin: 0 auto; padding: 0 2.5rem; }
 .try { display: flex; flex-direction: column; gap: 1.1rem; }
 
 .heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.hint { color: var(--ink-soft); font-size: 0.9rem; }
+.hint { color: var(--ink-soft); font-size: 0.9rem; text-wrap: pretty; }
 
 /* Fields ---------------------------------------------------------------- */
 
@@ -270,6 +270,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 26px; border-radius
 .shelf::after { content: ""; position: absolute; inset: auto 0 0.9rem 0; height: 7px; border-radius: 4px; background: var(--chrome); }
 .block, .wait { position: absolute; bottom: calc(0.9rem + 7px); height: 2.9rem; left: var(--left, 0); width: var(--width, 0); overflow: hidden; white-space: nowrap; font-stretch: 78%; font-weight: 700; display: flex; align-items: center; justify-content: center; transition: left 0.25s, width 0.25s, background-color 0.25s; }
 .block { background: var(--tile, #2b3833); color: var(--tile-ink, #fff); border-radius: 4px 4px 0 0; font-size: 1rem; }
+.wait:empty { border: 0; }
 .wait { height: 1.5rem; color: var(--glass-soft); font-weight: 500; font-size: 0.86rem; border-bottom: 2px dashed var(--glass-soft); }
 .dinner { position: absolute; right: 0; top: 0; bottom: 0; border-right: 2px solid #f3f8f5; }
 .dinner span { position: absolute; right: 0.45rem; top: -0.15rem; font-size: 0.86rem; font-weight: 600; }
@@ -290,7 +291,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 26px; border-radius
 #inside dt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.75; overflow-wrap: anywhere; }
 .after code { overflow-wrap: anywhere; }
 .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-top: 0.4rem; }
-.copy code { background: var(--paper); border: 1px solid var(--enamel-deep); border-radius: 6px; padding: 0.4rem 0.6rem; flex: 1 1 14rem; }
+.copy code { font-size: 0.8rem; background: var(--paper); border: 1px solid var(--enamel-deep); border-radius: 6px; padding: 0.4rem 0.6rem; flex: 1 1 14rem; }
 
 footer { max-width: 1760px; margin: 0 auto; padding: 1.1rem 2.5rem 2.2rem; color: var(--ink-soft); font-size: 0.9rem; }
 footer p { max-width: 95ch; }

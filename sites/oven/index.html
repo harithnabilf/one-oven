@@ -49,7 +49,7 @@
       </div>
 
       <div class="score">
-        <p class="count" id="count" aria-live="polite"><span class="count-n"><b id="ready">0</b> of <b id="total">0</b></span> <span class="count-by" id="count-by">ready by 7:00</span></p>
+        <p class="count" id="count"><span class="count-n"><b id="ready">0</b> of <b id="total">0</b></span> <span class="count-by" id="count-by">ready by 7:00</span></p>
         <div class="score-buttons">
           <button type="button" class="button button-main" id="ask">Ask the cooks</button>
           <button type="button" class="button button-quiet" id="again">Start over</button>
@@ -109,7 +109,7 @@
     <div class="left" aria-labelledby="left-title">
       <h2 id="left-title">What left this page</h2>
       <p class="lead" id="left-lead"></p>
-      <ol class="log" id="log"></ol>
+      <ol class="log" id="log" tabindex="0" aria-labelledby="left-title"></ol>
     </div>
   </section>
 

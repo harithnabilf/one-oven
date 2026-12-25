@@ -275,23 +275,32 @@ test('negotiate only plans with printed recipes and offers it received', async (
 
 test('negotiate carries on when a site is silent or talks nonsense', async () => {
   const events = [];
-  const result = await negotiate({
+  const honest = askFrom(SAMPLES);
+  const run = (replies) => negotiate({
     ...DINNER,
     items: itemsOf(SAMPLES),
     on_event: async (e) => { events.push(e.type); },
-    ask: async (id, q) => {
-      if (id === 'onion-tart') throw new Error('offline');
-      if (id === 'roast-roots') return { answer: 'yes', offer: { temp_c: 'hot' } };
-      return canItBend(SAMPLES.find((f) => f.dish === id), q);
-    },
+    ask: async (id, q) => (replies[id] ? replies[id]() : honest(id, q)),
   });
-  const silent = result.transcript.filter((t) => t.answer === null);
-  assert.deepEqual(silent.map((t) => [t.id, t.reason]).sort(), [['onion-tart', 'offline'], ['roast-roots', 'The reply was not a Recipe Flex answer.']]);
-  assert.ok(result.plan.placed.length >= 3);
-  assert.equal(events[0], 'plan');
-  assert.equal(events.at(-1), 'done');
-  assert.equal(events.filter((t) => t === 'question').length, result.questions);
-  assert.equal(events.filter((t) => t === 'silent').length, 2);
+  const offline = () => { throw new Error('offline'); };
+  const nonsense = () => ({ answer: 'yes', offer: { temp_c: 'hot' } });
+
+  for (const [reply, reason] of [[offline, 'offline'], [nonsense, 'The reply was not a Recipe Flex answer.']]) {
+    events.length = 0;
+    const result = await run({ 'onion-tart': reply });
+    const tarts = result.transcript.filter((t) => t.id === 'onion-tart');
+    assert.deepEqual(tarts.map((t) => [t.answer, t.reason]), [[null, reason]], 'one try, then it is left alone');
+    assert.ok(result.transcript.some((t) => t.answer), 'the others are still asked');
+    assert.equal(result.plan.placed.length, 4);
+    assert.deepEqual(result.offers['onion-tart'], []);
+    assert.equal(events[0], 'plan');
+    assert.equal(events.at(-1), 'done');
+    assert.equal(events.filter((t) => t === 'question').length, result.questions);
+    assert.equal(events.filter((t) => t === 'silent').length, 1);
+  }
+
+  const nobody = await run(Object.fromEntries(SAMPLES.map((f) => [f.dish, offline])));
+  assert.deepEqual(nobody.plan, nobody.before);
 });
 
 test('negotiate uses offers it already has, and asks nothing when all fits', async () => {

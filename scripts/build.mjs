@@ -55,13 +55,15 @@ async function listFiles(folder) {
 }
 
 /** Fill the tokens in every text file under a folder, leaving the runtime alone. */
-async function fillFolder(folder, sites) {
+async function fillFolder(folder, sites, log) {
   for (const file of await listFiles(folder)) {
     if (file.startsWith("runtime/") || !TEXT.has(path.extname(file))) continue;
     const full = path.join(folder, file);
     const text = await readFile(full, "utf8");
     const filled = fillTokens(text, sites);
     if (filled !== text) await writeFile(full, filled);
+    const left = filled.match(/\{\{ORIGIN_[A-Z_]+\}\}/);
+    if (left) log.warn(`${file} uses ${left[0]}, which is not a site in sites.config.json.`);
   }
 }
 
@@ -91,7 +93,9 @@ async function ovenHeaders(folder, network) {
   const manifest = JSON.parse(await readFile(path.join(folder, "agent-manifest.json"), "utf8").catch(() => "{}"));
   const protocol = String(manifest.linking?.protocol ?? "nsdeploy-link/v1").split("-link/")[0];
   const open = ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json", `/.well-known/${protocol}.json`, `/.well-known/${protocol}-agent.json`];
-  const lines = open.flatMap((file) => [file, "  Access-Control-Allow-Origin: *"]);
+  // The page may load scripts from its own site only. The bridge stays open to framing.
+  const policy = "  Content-Security-Policy: script-src 'self' blob:; object-src 'none'; base-uri 'none'";
+  const lines = ["/", policy, "/index.html", policy, ...open.flatMap((file) => [file, "  Access-Control-Allow-Origin: *"])];
   lines.push("/runtime/sandbox-worker.js", "  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'");
   return `${lines.join("\n")}\n`;
 }
@@ -171,7 +175,7 @@ async function buildOven(site, sites, partners, dist, log) {
   if (!existsSync(path.join(folder, "_headers"))) {
     await writeFile(path.join(folder, "_headers"), await ovenHeaders(folder, site.network));
   }
-  await fillFolder(folder, sites);
+  await fillFolder(folder, sites, log);
   if (existsSync(path.join(folder, `${site.network}.hocon`)) && existsSync(path.join(folder, "agent-manifest.json"))) {
     log.network(site, runNetworkBuilder(folder, site.network, false));
   } else {

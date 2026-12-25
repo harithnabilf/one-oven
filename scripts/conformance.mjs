@@ -9,7 +9,8 @@
 // The checker is conformance/check_site.mjs from cognizant-ai-labs/agentic-web at the
 // commit in vendor/agentify-website/PINNED_COMMIT. AGENTIC_WEB_REPO names a clone to
 // reuse; otherwise it is cloned into .cache/. CHROME_PATH names the Chrome to use.
-// CONFORMANCE_OTARI_API_KEY, when set, lets the check send its one real model request.
+// With CONFORMANCE_OTARI_API_KEY set, the check also sends its one real model request.
+// Without it the run uses --scripted-only, and docs/conformance.md says so.
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -96,6 +97,7 @@ async function launcher(repo, scratch) {
 function check(url, { start, chrome, local }) {
   const args = [path.join(start.repo, "conformance/check_site.mjs"), url, "--json"];
   if (local) args.push("--local-site");
+  if (!process.env.CONFORMANCE_OTARI_API_KEY) args.push("--scripted-only");
   if (chrome) args.push("--chrome", chrome);
   const [command, rest] = start.wrap(args);
   return new Promise((resolve) => {
@@ -136,7 +138,9 @@ function markdown({ results, pinned, vendor, live, user }) {
     `- Checker: [conformance/check_site.mjs](${REPO_URL}/tree/${pinned}/conformance), version ${first?.check_version ?? "unknown"}, at commit \`${pinned}\`.`,
     `- Run: ${first?.checked_at ?? new Date().toISOString()}, Chrome \`${first?.page?.chrome ?? "not started"}\`, Node ${process.version}, as ${user}.`,
     `- Sites: ${live ? "the deployed sites, over https" : "built by `scripts/build.mjs` and served on this computer, one origin each. This run does not test https hosting. After deploying, run it again with `--live`"}.`,
-    `- Real model request: ${first?.page?.real_request ? `\`${cell(typeof first.page.real_request === "string" ? first.page.real_request : JSON.stringify(first.page.real_request))}\`` : "not made"}. The checker plays the model from a script for every other turn.`,
+    process.env.CONFORMANCE_OTARI_API_KEY
+      ? "- Model: the checker plays the model from a script, then sends one real request to Otari. See P2 for what came back."
+      : "- Model: the checker plays the model from a script (`--scripted-only`). **No real model was called**, because no key was set. Set `CONFORMANCE_OTARI_API_KEY` and run it again to add that one request.",
     `- Official files in \`vendor/agentify-website\`: ${vendor.count} compared with the pinned commit, ${vendor.changed.length ? `**${vendor.changed.length} differ**: ${vendor.changed.join(", ")}` : "all identical"}.`,
     "",
     "The Card Box is not in this list. It is an ordinary recipe page with no agent, on purpose.",

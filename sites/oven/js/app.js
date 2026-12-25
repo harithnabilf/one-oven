@@ -1,5 +1,5 @@
 // Wires the page to the board. Everything here works without a model or a key.
-import { board, fromClock, toClock } from "./board.js";
+import { board, DEFAULTS, fromClock, toClock } from "./board.js";
 import { OvenView, heat, face, spoken } from "./oven-view.js";
 import { downloadIcs, fridgeLines } from "./print.js";
 
@@ -24,7 +24,7 @@ const chip = option => {
   node.style.setProperty("--on", ink);
   return node;
 };
-const list = words => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+const list = words => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}`); // names hold "and", so keep the comma
 const nameOf = (state, id) => state.dishes.find(dish => dish.id === id)?.name;
 
 function render() {
@@ -50,7 +50,10 @@ function render() {
   const ask = get("ask");
   ask.disabled = state.busy || !state.total;
   ask.dataset.next = done && state.plan ? "plan" : "ask";
-  ask.textContent = state.busy ? "Asking…" : done && state.plan ? "See the fridge plan" : "Ask the cooks";
+  ask.textContent = state.busy ? "Asking…" : done && state.plan ? "See the plan" : "Ask the cooks";
+
+  const touched = state.plan || state.serve !== toClock(DEFAULTS.serve) || state.shelves !== DEFAULTS.shelves || state.dishes.some(dish => !dish.on);
+  get("again").classList.toggle("is-idle", !touched);
 
   renderCaption(state, plan, time);
   renderSwitches(state);
@@ -66,7 +69,7 @@ function renderCaption(state, plan, time) {
   if (!state.total) node.textContent = "Every dish is off. Turn one on below.";
   else if (!out.length) node.textContent = state.plan ? `Everything fits. ${state.total === 1 ? "The dish is" : `All ${state.total} dishes are`} ready by ${time}.` : `The printed recipes already fit. Nobody has to bend.`;
   else if (!state.plan) node.textContent = `Every recipe assumes it has the oven to itself. As printed, ${out.length} of these ${state.total} dishes cannot be ready by ${time}.`;
-  else node.textContent = `Still no room for ${list(out)}. Try another shelf, a later dinner or one dish fewer.`;
+  else node.textContent = `Still no room for ${list(out)}. ${state.shelves < 4 ? "Try another shelf, or turn one dish off." : "Try turning one dish off."}`;
 }
 
 function renderSwitches(state) {
@@ -152,7 +155,7 @@ function renderLog(state) {
   }));
 }
 
-const say = text => { caption = [text]; render(); clearTimeout(say.timer); say.timer = setTimeout(() => { caption = null; render(); }, 6000); };
+const say = text => { caption = [text]; render(); clearTimeout(say.timer); say.timer = setTimeout(() => { say.timer = 0; caption = null; render(); }, 6000); };
 
 // Each question and answer gets about 1.1 seconds on screen.
 board.on_event = async event => {
@@ -160,6 +163,7 @@ board.on_event = async event => {
   const dish = state.dishes.find(item => item.id === event.id);
   if (event.type === "question") {
     clearTimeout(say.timer);
+    say.timer = 0;
     view.asking = { id: event.id, question: event.question };
     caption = [el("b", "", `Asking ${dish.site}: `), `can the ${dish.name.toLowerCase()} do ${event.question.temp_c}° and wait ${event.question.rest_min} minutes?`];
     render();
@@ -189,7 +193,7 @@ get("ask").addEventListener("click", async () => {
   caption = null;
   if (result.ok) render(); else say(result.reason);
 });
-get("again").addEventListener("click", () => { caption = null; board.startOver(); view.shudder(); });
+get("again").addEventListener("click", () => { clearTimeout(say.timer); say.timer = 0; caption = null; board.startOver(); view.shudder(); });
 get("serve").addEventListener("change", event => {
   const minutes = fromClock(event.target.value);
   const result = minutes === null ? { ok: false, reason: "Type a time such as 19:00." } : board.setDinner({ serve: toClock(Math.round(minutes / 5) * 5) });
@@ -220,7 +224,7 @@ dinner.addEventListener("keydown", event => {
 dinner.addEventListener("pointerdown", event => {
   if (board.busy) return;
   const box = view.plot.getBoundingClientRect();
-  const upright = getComputedStyle(dinner).cursor === "ns-resize";
+  const upright = view.upright();
   const perMinute = (upright ? box.height : box.width) / (view.win.to - view.win.from);
   const start = upright ? event.clientY : event.clientX;
   const from = board.serve;

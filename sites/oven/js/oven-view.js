@@ -59,10 +59,14 @@ export class OvenView {
     this.#dialFace();
   }
 
-  /** Minutes shown: whole half hours, at least two hours before dinner. */
+  /** True when the glass is on its side, as on a phone. */
+  upright() { return getComputedStyle(this.dinner).cursor === "ns-resize"; }
+
+  /** Minutes shown: whole half hours, at least two hours before dinner on a wide screen. */
   window(state, layout) {
     const serve = fromClock(state.serve);
-    const first = Math.min(...layout.map(entry => entry.start), ...state.jam.map(entry => entry.start), serve - 115);
+    const least = this.upright() ? 85 : 115; // a phone has less room to leave empty
+    const first = Math.min(...layout.map(entry => entry.start), ...state.jam.map(entry => entry.start), serve - least);
     const span = Math.ceil((serve - first + 5) / 30) * 30;
     return { from: serve - span, to: serve + span * 0.075, serve };
   }
@@ -128,9 +132,12 @@ export class OvenView {
       const speech = asking ? `Can you do ${asking.temp_c}° and wait ${asking.rest_min} min?`
         : said ? said.answer.says
         : dish.status === "silent" ? "No reply. Staying as printed."
-        : !dish.askable && state.plan ? "No agent. Cooked as printed." : "";
-      if (node.parts.says.textContent !== speech) {
-        node.parts.says.textContent = speech;
+        : !dish.askable && state.plan ? (entry.fits ? "No agent. Cooked as printed." : "No agent to ask.") : "";
+      if (node.said !== speech) {
+        node.said = speech;
+        const [answer, note] = splitNote(speech);
+        node.parts.says.replaceChildren(el("span", "", answer));
+        if (note) node.parts.says.firstChild.append(el("span", "dish-note", ` ${note}`));
         node.parts.says.classList.toggle("is-empty", !speech);
       }
       if (fresh) this.dishes.append(node);
@@ -181,7 +188,7 @@ export class OvenView {
       const width = 10;
       const stripes = temps.map((temp, i) => `${heat(temp).color} ${i * width}px ${(i + 1) * width}px`).join(", ");
       put(node, { a: at(from), b: at(to) - at(from), fill: temps.length > 1 ? `repeating-linear-gradient(115deg, ${stripes})` : heat(temps[0]).color, on: heat(temps[0]).ink });
-      const label = temps.length > 1 ? `${temps.join("° or ")}°?` : `${temps[0]}°`;
+      const label = temps.length > 1 ? `${temps.join(" or ")}°?` : `${temps[0]}°`;
       node.append(el("b", "", label));
       return node;
     }));
@@ -233,6 +240,14 @@ export class OvenView {
     this.dialName.textContent = words;
     this.dial.setAttribute("aria-label", `Oven temperature: ${words}`);
   }
+}
+
+/** Split a spoken line after its last number, so a small block can drop the serving note. */
+export function splitNote(text) {
+  const lines = text.match(/[^.?!]+[.?!]+\s*|[^.?!]+$/g) || [text];
+  const last = lines.findLastIndex(part => /\d/.test(part));
+  const cut = last < 0 ? lines.length : last + 1;
+  return [lines.slice(0, cut).join("").trim(), lines.slice(cut).join("").trim()];
 }
 
 /** The recipe's own line for the option in the plan, or its latest line. */

@@ -18,6 +18,11 @@ export class AssistantMount {
   static GREETING = "Tell me in your own words what has to be ready, and when. I can change dinner time, shelves and dishes, get the recipe sites asked, and put a question about one recipe to its own site. You see every question before it leaves.";
 
   /**
+   * The first chat message while there is no key.
+   */
+  static NO_KEY = "I need an AI key before I can answer. Open AI model settings below and connect Otari or OpenRouter, or paste a key from another provider. It is saved in this browser only. No key? The Ask the cooks button at the top of the page does not need one.";
+
+  /**
    * The status line, by state.
    */
   static STATUS = {
@@ -61,6 +66,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.shareTheClock(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey ? AssistantMount.STATUS.needsKey : AssistantMount.STATUS.ready;
       if (needsKey) {
@@ -70,9 +76,8 @@ export class AssistantMount {
         if (settings) {
           settings.open = false;
         }
-      } else {
-        AssistantMount.greet();
       }
+      AssistantMount.greet(needsKey ? AssistantMount.NO_KEY : AssistantMount.GREETING);
       AssistantMount.nameControls();
       AssistantMount.addIdeas(booted.engine);
       return booted.engine;
@@ -187,6 +192,27 @@ export class AssistantMount {
   }
 
   /**
+   * Treat the page's own permission sheet like the runtime's cards. The runtime gives the
+   * agents 90 seconds for each message, and stops that clock while the visitor reads one
+   * of its cards. When an agent runs make_plan or ask_cook, the page shows its sheet
+   * instead, so the clock must stop for that too. This also keeps the two from opening
+   * on top of each other.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static shareTheClock(engine) {
+    let composition = null;
+    const makeCtx = engine._makeCtx.bind(engine);
+    engine._makeCtx = (options) => {
+      composition = options.composition;
+      return makeCtx(options);
+    };
+    const partners = board.partners;
+    const askVisitor = partners.askVisitor;
+    partners.askVisitor = (list) => engine.askVisitor(() => askVisitor(list), composition);
+  }
+
+  /**
    * Tell whether the chat needs the visitor's key before it can answer. This is the same
    * test as the runtime's "API key required" badge in runtime/ui.js.
    *
@@ -200,12 +226,14 @@ export class AssistantMount {
   }
 
   /**
-   * Replace the runtime's general first chat message with GREETING.
+   * Replace the runtime's general first chat message with this page's own.
+   *
+   * :param text: What the first message says.
    */
-  static greet() {
+  static greet(text) {
     const first = document.querySelector("#ns-msgs .ns-msg.bot");
     if (first) {
-      first.textContent = AssistantMount.GREETING;
+      first.textContent = text;
     }
   }
 

@@ -208,7 +208,10 @@ function startWhenOpen() {
 }
 
 panel.addEventListener("toggle", startWhenOpen);
-if (location.hash === "#assistant") panel.open = true;
+// "Connect with Otari" and "Connect with OpenRouter" come back here with a code in the
+// address, and the runtime has to be running to finish that sign-in.
+const query = new URLSearchParams(location.search);
+if (location.hash === "#assistant" || query.has("code") || query.has("error")) panel.open = true;
 startWhenOpen();
 `;
 
@@ -228,7 +231,7 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
   padding: 24px;
 }
 .ask-recipe h2, .assistant h2 { margin: 0 0 8px; }
-.ask-recipe p, .assistant p { margin: 0 0 12px; max-width: 62ch; }
+.ask-recipe p, .assistant > p, #assistant-panel > p { margin: 0 0 12px; max-width: 62ch; }
 #ask-recipe-form { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin: 16px 0; }
 #ask-recipe-form label { display: grid; gap: 4px; font-weight: 600; }
 #ask-recipe-form input {
@@ -241,7 +244,7 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
   color: #fff; background: var(--ra-primary); border: 0; border-radius: 6px;
 }
 .ask-recipe button:hover { filter: brightness(1.12); }
-.ask-recipe :focus-visible, .assistant summary:focus-visible { outline: 3px solid var(--ra-ink); outline-offset: 2px; }
+.ask-recipe :focus-visible, #assistant-panel > summary:focus-visible { outline: 3px solid var(--ra-ink); outline-offset: 2px; }
 #ask-recipe-answer { display: block; }
 #ask-recipe-answer:not(:empty) {
   padding: 14px 16px; background: #fff; border-left: 6px solid var(--ra-primary); border-radius: 4px;
@@ -259,8 +262,9 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
 }
 .ask-recipe-note { font-size: .9em; color: var(--ra-muted); }
 
-.assistant details { border: 1px solid var(--ra-border); border-radius: var(--ra-radius); padding: 14px 18px; background: var(--ra-panel); }
-.assistant summary { cursor: pointer; font-weight: 700; }
+#assistant-panel { border: 1px solid var(--ra-border); border-radius: var(--ra-radius); padding: 14px 18px; background: var(--ra-panel); }
+#assistant-panel > summary { cursor: pointer; font-size: 1.05em; font-weight: 700; }
+#assistant-panel[open] > summary { margin-bottom: 12px; }
 .assistant-note { font-size: .9em; }
 
 /* The runtime reads these for its chat, settings and agent panels. */
@@ -285,7 +289,7 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
 
 /* Set the height once the runtime has mounted the chat, so a failed load leaves no
    empty box. */
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 720px; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 520px; }
 /* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
    --ns-bg, or bot replies lose their bubble. */
 #agent-app .ns-chat { background: var(--ns-bg); }
@@ -325,6 +329,6 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
 }
 @media (max-width: 480px) {
   .ask-recipe { padding: 18px 16px; }
-  .assistant details { padding: 12px; }
+  #assistant-panel { padding: 12px; }
 }
 `;

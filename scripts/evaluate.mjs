@@ -198,7 +198,7 @@ const ms = (value) => `${value.toFixed(value < 10 ? 2 : 1)} ms`;
 const WHY = {
   questions: 'It reached the limit of questions.',
   temperature: 'The better plan needs a temperature that was not on the board, so nobody asked about it.',
-  guess: 'The recipe bakes faster than the page dared to hope, so the question looked pointless.',
+  guess: 'The recipe had a faster option than the page guessed or was told about, so it never asked for it.',
 };
 
 function report(r, { command, contract }) {
