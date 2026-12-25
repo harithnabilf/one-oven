@@ -1,9 +1,9 @@
 // Build one static folder per origin into dist/.
 //
 //   node scripts/build.mjs                     local origins (127.0.0.1:8080, localhost:8081-8085)
-//   node scripts/build.mjs --live mysubdomain  https://<worker>.mysubdomain.workers.dev
+//   node scripts/build.mjs --live mysubdomain  https://<worker>.mysubdomain.workers.dev, into dist-live/
 //   node scripts/build.mjs --base-port 9100    local origins on other ports
-//   node scripts/build.mjs --out /some/dir     another output folder (default: dist)
+//   node scripts/build.mjs --out /some/dir     another output folder (default: dist, or dist-live with --live)
 //
 // The four agent blogs are written by kit/site.mjs, the same function the publish page
 // runs in the browser. The official build_network.mjs then checks every file byte for byte.
@@ -189,7 +189,7 @@ async function buildOven(site, sites, partners, dist, log) {
  * Options: live (workers.dev subdomain), basePort, out (folder), quiet.
  * Returns {ok, dist, sites, partners, warnings, errors}.
  */
-export async function build({ live = null, basePort = null, out = path.join(ROOT, "dist"), quiet = false } = {}) {
+export async function build({ live = null, basePort = null, out = path.join(ROOT, live ? "dist-live" : "dist"), quiet = false } = {}) {
   const dist = path.resolve(out);
   const warnings = [];
   const errors = [];
@@ -219,8 +219,11 @@ export async function build({ live = null, basePort = null, out = path.join(ROOT
     if (entry) partners.push(entry);
   }
   await buildOven(sites[0], sites, partners, dist, log);
+  // Only a live build can be deployed, so a local build leaves no deploy config behind.
   for (const site of sites) {
-    await writeFile(path.join(dist, `${site.id}.wrangler.jsonc`), wranglerConfig(site));
+    const config = path.join(dist, `${site.id}.wrangler.jsonc`);
+    if (live) await writeFile(config, wranglerConfig(site));
+    else await rm(config, { force: true });
   }
   await writeFile(path.join(dist, "sites.json"), `${JSON.stringify(sites, null, 2)}\n`);
   say(`Built ${sites.length} sites in ${dist}${errors.length ? ` with ${errors.length} error(s)` : ""}.`);

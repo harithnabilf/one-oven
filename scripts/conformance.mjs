@@ -14,7 +14,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chown, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, chown, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -193,7 +193,7 @@ async function main() {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "one-oven-conformance-"));
   let served = null;
   try {
-    run("chmod", ["755", scratch]);
+    await chmod(scratch, 0o755);
     let sites;
     if (options.live) {
       sites = await readSites({ live: options.live });
@@ -218,7 +218,7 @@ async function main() {
         console.log(`${job.site.site}: ${outcome.report ? `${outcome.report.summary} (${tally(outcome.report)})` : `did not finish: ${outcome.error}`}`);
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all(options.live ? [worker()] : [worker(), worker()]);
     if (!options.only) {
       await mkdir(path.join(ROOT, "docs"), { recursive: true });
       await writeFile(path.join(ROOT, "docs/conformance.md"), markdown({ results, pinned, vendor, live: options.live, user: start.user }));

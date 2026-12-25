@@ -13,6 +13,7 @@
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "evaluate": "node scripts/evaluate.mjs",
-    "conformance": "node scripts/conformance.mjs"
+    "conformance": "node scripts/conformance.mjs",
+    "deploy": "node scripts/deploy.mjs"
   }
 }
