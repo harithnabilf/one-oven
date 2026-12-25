@@ -407,7 +407,7 @@ function assistantSection(brand) {
   <p>Questions about swaps, tins or preparing ahead go to this recipe's own agent.</p>
   <details id="assistant-panel" open>
     <summary>The ${html(brand)} assistant</summary>
-    <p class="assistant-note">Your messages and this page's data go to the AI provider you choose below. Your key stays in this browser.</p>
+    <p class="assistant-note">Your messages and this page's data go to the AI provider you choose below. Your key is saved in this browser only and is sent only to that provider.</p>
     <p id="assistant-status" role="status">Connecting the assistant. If this message stays, it could not load, and the form above still works.</p>
     <div id="agent-app">
       <div data-ns-slot="header"></div>

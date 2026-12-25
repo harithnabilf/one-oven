@@ -43,7 +43,7 @@ Recipe Flex is a format we propose. It is not a standard.
 
 - `printed` is the setting in the recipe. `bends` are the other settings its author allows.
 - `rest_max_min` is the longest wait between the oven and the table, in minutes.
-- Baking times are multiples of 5.
+- Baking times and waits are multiples of 5.
 - Temperatures are 100 to 260 C, times 5 to 600 minutes and waits 0 to 180 minutes. The longest texts are 100 characters for `dish` and `name`, 60 for `site`, and 160 for a `note` and for the text of `limit`. `RANGE` and `LIMITS` in `flex.mjs` hold these numbers, and `make` stops with a message when a record breaks one.
 - The kit only ever offers a setting that is in the file. It does not work out new ones.
 
@@ -87,7 +87,7 @@ const files = makeSite({
 // files is a Map of path -> text. Add the official runtime at runtime/ and flex.mjs at kit/flex.mjs.
 ```
 
-`makeSite` puts the two sections where your page has `<!-- recipe-agent -->`, or else at the end of `<main>`. Without `page`, it writes a plain recipe page.
+`makeSite` puts the two sections where your page has `<!-- recipe-agent -->`, or else at the end of `<main>`, `<article>` or `<body>`. Without `page`, it writes a plain recipe page.
 
 `fromJsonLd` accepts a page's HTML, a JSON-LD text or a parsed object, with `@graph`, arrays, `HowToSection` and `HowToTip`. It reads the oven temperature from the step text. A Fahrenheit number is rounded to the nearest 10 C with a warning, and a gas mark is left for you to fill in.
 

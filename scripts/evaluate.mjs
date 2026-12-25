@@ -270,7 +270,7 @@ ${r.inexact === 0 ? 'Every plan above was proved best by the solver. None hit th
 
 ## The dinner on the front page
 
-The five sample recipes, 3 shelves, oven free from 16:00, dinner at 19:00: ${contract.printed.dishes} of 5 fit with printed times, ${contract.negotiate.dishes} of 5 after ${contract.negotiate.questions} questions. The ceiling is ${contract.ceiling.dishes}. This dinner was picked for the demo, so read the table above for how asking does in general.
+The five sample recipes, 3 shelves, oven free from 14:00, dinner at 19:00: ${contract.printed.dishes} of 5 fit with printed times, ${contract.negotiate.dishes} of 5 after ${contract.negotiate.questions} questions. The ceiling is ${contract.ceiling.dishes}. This dinner was picked for the demo, so read the table above for how asking does in general.
 `;
 }
 
@@ -307,7 +307,7 @@ async function main() {
     return;
   }
   const result = await evaluate({ dinners, seed });
-  const contract = await runDinner({ index: 0, serve: 1140, shelves: 3, earliest: 960, change_min: 10, dishes: SAMPLES });
+  const contract = await runDinner({ index: 0, serve: 1140, shelves: 3, earliest: 840, change_min: 10, dishes: SAMPLES });
   const out = resolve(ROOT, values.out);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, report(result, { command: `node scripts/evaluate.mjs --dinners ${dinners} --seed ${seed}`, contract }));
