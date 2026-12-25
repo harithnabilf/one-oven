@@ -69,6 +69,7 @@ function renderCaption(state, plan, time) {
   if (!state.total) node.textContent = "Every dish is off. Turn one on below.";
   else if (!out.length) node.textContent = state.plan ? `Everything fits. ${state.total === 1 ? "The dish is" : `All ${state.total} dishes are`} ready by ${time}.` : `The printed recipes already fit. Nobody has to bend.`;
   else if (!state.plan) node.textContent = `Every recipe assumes it has the oven to itself. As printed, ${out.length} of these ${state.total} dishes cannot be ready by ${time}.`;
+  else if (!state.exhausted) node.textContent = `No room yet for ${list(out)}. Ask the cooks again to see if more recipes can move.`;
   else node.textContent = `Still no room for ${list(out)}. ${state.shelves < 4 ? "Try another shelf, or turn one dish off." : "Try turning one dish off."}`;
 }
 
@@ -165,7 +166,7 @@ board.on_event = async event => {
     clearTimeout(say.timer);
     say.timer = 0;
     view.asking = { id: event.id, question: event.question };
-    caption = [el("b", "", `Asking ${dish.site}: `), `can the ${dish.name.toLowerCase()} do ${event.question.temp_c}° and wait ${event.question.rest_min} minutes?`];
+    caption = [el("b", "", `Asking ${dish.site}: `), `can the ${dish.name.toLowerCase()} do ${event.question.temp_c}°${event.question.rest_min ? ` and wait ${event.question.rest_min} minutes` : ""}?`];
     render();
     await sleep(400);
   } else if (event.type === "answer" || event.type === "silent") {
@@ -186,12 +187,14 @@ board.addEventListener("change", () => {
   render();
 });
 
-get("ask").addEventListener("click", async () => {
+get("ask").addEventListener("click", async event => {
+  const byKeyboard = event.detail === 0;
   if (get("ask").dataset.next === "plan") { get("fridge-title").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }); return; }
   caption = null;
   const result = await board.askAll();
   caption = null;
   if (result.ok) render(); else say(result.reason);
+  if (byKeyboard) get("ask").focus({ preventScroll: true }); // it was disabled while the cooks answered
 });
 get("again").addEventListener("click", () => { clearTimeout(say.timer); say.timer = 0; caption = null; board.startOver(); view.shudder(); });
 get("serve").addEventListener("change", event => {

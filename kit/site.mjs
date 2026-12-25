@@ -378,12 +378,12 @@ ${[row(flex.printed, true), ...(flex.bends ?? []).map((bend) => row(bend, false)
 </section>`;
 }
 
-/** The official assistant section, inside a panel the visitor opens. */
+/** The official assistant section, inside a panel the visitor can fold away. */
 function assistantSection(brand) {
   return `<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
   <h2 id="assistant-heading">Ask in your own words</h2>
   <p>Questions about swaps, tins or preparing ahead go to this recipe's own agent.</p>
-  <details id="assistant-panel">
+  <details id="assistant-panel" open>
     <summary>The ${html(brand)} assistant</summary>
     <p class="assistant-note">Your messages and this page's data go to the AI provider you choose below. Your key stays in this browser.</p>
     <p id="assistant-status" role="status">Connecting the assistant. If this message stays, it could not load, and the form above still works.</p>

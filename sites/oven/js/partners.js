@@ -149,30 +149,32 @@ const make = (tag, props = {}, ...children) => {
 export function consentSheet(list) {
   return new Promise(resolve => {
     const askable = list.filter(entry => entry.origin);
+    const single = askable.length === 1;
     const boxes = [];
     const rows = list.map(entry => {
       const box = make("input", { type: "checkbox", value: entry.origin || "", checked: entry.allowed, disabled: !entry.origin || entry.allowed });
       if (entry.origin) boxes.push(box);
-      return make("li", { className: entry.origin ? "" : "sheet-none" }, make("label", {},
+      return make("li", { className: entry.origin && !single ? "" : "sheet-none" }, make("label", {},
         box,
         make("span", { className: "sheet-site" }, make("b", { textContent: entry.site }), ` ${entry.name || ""}`),
         make("span", { className: "sheet-origin", textContent: entry.origin || "No agent, so nobody to ask. Not contacted." }),
       ));
     });
     const sends = [...new Set(askable.map(entry => entry.sends))];
-    const all = make("button", { type: "button", className: "button button-main", textContent: "Allow all", autofocus: true });
+    const adding = !sends.includes(QUESTION_FORMAT); // a site added by address is first asked for its recipe
+    const all = make("button", { type: "button", className: "button button-main", textContent: single ? "Allow" : "Allow all", autofocus: true });
     const some = make("button", { type: "button", className: "button", textContent: "Allow ticked only", disabled: true });
     const none = make("button", { type: "button", className: "button button-quiet", textContent: "Not now" });
-    const title = make("h2", { id: "sheet-title", textContent: askable.length === 1 ? `Ask ${askable[0].site}?` : `Ask these ${askable.length} recipe sites?` });
+    const title = make("h2", { id: "sheet-title", textContent: single ? `Ask ${askable[0].site}?` : `Ask these ${askable.length} recipe sites?` });
     const dialog = make("dialog", { className: "sheet", id: "consent-sheet" },
       title,
-      make("p", { textContent: "Nothing has been sent yet. Each site you allow gets short questions like this one, with different numbers:" }),
+      make("p", { textContent: adding ? "Nothing has been sent yet. If you allow it, this page sends the site one request:" : `Nothing has been sent yet. ${single ? "If you allow it, this site gets" : "Each site you allow gets"} short questions like this one, with different numbers:` }),
       ...sends.map(text => make("code", { className: "sheet-code", textContent: text })),
       make("p", { className: "sheet-small", textContent: "That means: can this dish cook at 180° and wait up to 40 minutes? Your menu, dinner time and other dishes stay here. As with any web request, a site you contact can see your IP address and this page’s address." }),
       make("ul", { className: "sheet-list" }, ...rows),
-      make("div", { className: "sheet-buttons" }, all, some, none),
+      make("div", { className: "sheet-buttons" }, all, ...(single ? [] : [some]), none),
     );
-    if (sends.every(text => text !== QUESTION_FORMAT)) dialog.querySelector(".sheet-small").textContent = "That asks for the public recipe on that site. After that, the only other question is whether the dish can bend. As with any web request, the site can see your IP address and this page’s address.";
+    if (adding) dialog.querySelector(".sheet-small").textContent = "That asks for the public recipe on that site. After that, the only other question is whether the dish can bend. As with any web request, the site can see your IP address and this page’s address.";
     dialog.setAttribute("aria-labelledby", "sheet-title");
     const finish = origins => { dialog.close(); dialog.remove(); resolve(origins); };
     const chosen = () => boxes.filter(box => box.checked).map(box => box.value);

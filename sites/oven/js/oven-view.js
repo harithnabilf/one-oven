@@ -129,7 +129,7 @@ export class OvenView {
       node.parts.meta.replaceChildren(el("b", "", `${entry.option.temp_c}°`), ` ${entry.option.minutes} min`);
       const wait = fromClock(state.serve) - entry.end;
       if (entry.fits && wait > 0) node.parts.meta.append(el("span", "dish-wait", `out ${face(entry.end)}, waits ${wait}`));
-      const speech = asking ? `Can you do ${asking.temp_c}° and wait ${asking.rest_min} min?`
+      const speech = asking ? `Can you do ${asking.temp_c}°${asking.rest_min ? ` and wait ${asking.rest_min} min` : ""}?`
         : said ? said.answer.says
         : dish.status === "silent" ? "No reply. Staying as printed."
         : !dish.askable && state.plan ? (entry.fits ? "No agent. Cooked as printed." : "No agent to ask.") : "";

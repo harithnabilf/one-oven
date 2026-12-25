@@ -199,7 +199,11 @@ h1 {
   .dish-says { position: absolute; right: 7px; top: 50%; translate: 0 -50%; width: 48%; margin: 0; }
   .dish-in:has(.dish-says:not(.is-empty)) > :is(.dish-name, .dish-meta) { max-width: 49%; }
 }
+@container dish (min-height: 66.1px) and (max-height: 92px) and (max-width: 290px) { .dish-says > span { -webkit-line-clamp: 1; } }
 @container dish (max-height: 44px) {
+  .dish-in .dish-says { display: none; }
+  .is-asking .dish-in .dish-says { display: block; position: static; translate: none; width: auto; margin: 0 0 0 auto; padding: 1px 8px; white-space: nowrap; align-self: center; }
+  .dish-in:has(.dish-says) > :is(.dish-name, .dish-meta) { max-width: none; flex: 0 1 auto; }
   .dish-in { flex-direction: row; gap: 14px; align-items: baseline; padding: 4px 10px; } .dish-meta { margin: 0; }
   .is-jammed .dish-in { padding: 0; gap: 0; align-items: center; } .is-jammed :is(.dish-name, .dish-meta) { align-self: center; padding-block: 3px; }
 }
@@ -325,7 +329,7 @@ h1 {
   .knob-wrap label { bottom: 26px; transform: rotate(var(--turn)) translateY(-46px) rotate(calc(-1 * var(--turn))); }
   .score { justify-self: stretch; width: auto; min-width: 0; text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: center; }
   .count-n { font-size: 11.5vw; } .count-by { font-size: 16px; margin-top: 7px; }
-  .score-buttons { flex-direction: column; margin: 0; gap: 0; align-items: stretch; } .score .button-quiet { min-height: 36px; padding: 4px; } .is-idle { display: none; }
+  .score-buttons { flex-direction: column; margin: 0; gap: 0; align-items: stretch; } .score .button-quiet { min-height: 32px; padding: 2px; }
   .door { border-radius: 20px; padding: 34px 8px 0; }
   .glass { --ribbon: 34px; --top: 46px; height: 610px; border-radius: 12px; }
   .plot { inset: 4px; }

@@ -164,13 +164,9 @@ for (const button of document.querySelectorAll("[data-ask-temp]")) {
 
 /** site.js: mounts the official runtime. {{GREETING}} is a JSON string. */
 export const SITE_JS = `// Mounts the assistant for free-text questions. The rest of the page works without it.
-// The runtime starts when the visitor opens the panel, so a reader who only wants the
-// recipe downloads none of it.
 
 const GREETING = {{GREETING}};
 const status = document.querySelector("#assistant-status");
-const panel = document.querySelector("#assistant-panel");
-let started = null;
 
 /** True when the chat needs the visitor's own key before it can answer. */
 function needsKey(engine) {
@@ -202,17 +198,7 @@ async function start() {
   }
 }
 
-/** Start once, the first time the panel is open. */
-function startWhenOpen() {
-  if (panel.open && started === null) started = start();
-}
-
-panel.addEventListener("toggle", startWhenOpen);
-// "Connect with Otari" and "Connect with OpenRouter" come back here with a code in the
-// address, and the runtime has to be running to finish that sign-in.
-const query = new URLSearchParams(location.search);
-if (location.hash === "#assistant" || query.has("code") || query.has("error")) panel.open = true;
-startWhenOpen();
+await start();
 `;
 
 /** recipe-agent.css: the form and the assistant. Colours come from the site's theme. */
@@ -329,6 +315,8 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
 }
 @media (max-width: 480px) {
   .ask-recipe { padding: 18px 16px; }
+  .ask-recipe-settings { font-size: .92em; }
+  .ask-recipe-settings :is(th, td):nth-child(-n + 2) { white-space: nowrap; }
   #assistant-panel { padding: 12px; }
 }
 `;

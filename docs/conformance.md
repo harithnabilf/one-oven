@@ -3,7 +3,7 @@
 Written by `node scripts/conformance.mjs`. Every status and message below is the output of the official checker, not ours.
 
 - Checker: [conformance/check_site.mjs](https://github.com/cognizant-ai-labs/agentic-web/tree/2775370b561495317472a1edaf879d1dbf28f353/conformance), version 1.0.0, at commit `2775370b561495317472a1edaf879d1dbf28f353`.
-- Run: 2026-12-25T07:53:23.955Z, Chrome `Chrome/159.0.8154.112`, Node v22.24.0, as nobody, since Chrome's sandbox refuses root.
+- Run: 2026-12-25T07:59:57.039Z, Chrome `Chrome/159.0.8154.112`, Node v22.24.0, as nobody, since Chrome's sandbox refuses root.
 - Sites: built by `scripts/build.mjs` and served on this computer, one origin each. This run does not test https hosting. After deploying, run it again with `--live`.
 - Model: the checker plays the model from a script (`--scripted-only`). **No real model was called**, because no key was set. Set `CONFORMANCE_OTARI_API_KEY` and run it again to add that one request.
 - Official files in `vendor/agentify-website`: 60 compared with the pinned commit, all identical.
@@ -13,10 +13,10 @@ The Card Box is not in this list. It is an ordinary recipe page with no agent, o
 | Site | Address checked | Result | Checks |
 | --- | --- | --- | --- |
 | One Oven | http://127.0.0.1:9500/ | **PASS** | 1 warn, 1 info, 26 pass |
-| Crust & Crumb | http://localhost:9501/ | **FAIL** | 1 fail, 1 warn, 21 pass |
-| Allium House | http://localhost:9502/ | **FAIL** | 1 fail, 1 warn, 21 pass |
-| Rootbound | http://localhost:9503/ | **FAIL** | 1 fail, 1 warn, 21 pass |
-| Warm Spoon | http://localhost:9504/ | **FAIL** | 1 fail, 1 warn, 21 pass |
+| Crust & Crumb | http://localhost:9501/ | **PASS** | 1 warn, 2 info, 25 pass |
+| Allium House | http://localhost:9502/ | **PASS** | 1 warn, 2 info, 25 pass |
+| Rootbound | http://localhost:9503/ | **PASS** | 1 warn, 2 info, 25 pass |
+| Warm Spoon | http://localhost:9504/ | **PASS** | 1 warn, 2 info, 25 pass |
 
 ## One Oven
 
@@ -55,7 +55,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 
 ## Crust & Crumb
 
-Result: FAIL (P1 page.runs)
+Result: PASS. The files and the page meet the Stage 1 criteria. The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests.
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
@@ -81,11 +81,16 @@ Result: FAIL (P1 page.runs)
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| FAIL | P1 page.runs: The page runs its published network on a model | §3, §6 | After the check pressed the start button, the page sent no model request within 15 seconds. A page must run its published network on a model (§3, §6), so send the model request soon after the start button is pressed. INFO: The check drove the page with its generic search. INFO: The check found no key field, so it ran the page without a key, as a site's own default may (§4). INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
+| PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
+| INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
+| PASS | P5 page.partner: The page asks before it contacts a partner | §3.2, §4 | No partner. |
+| PASS | P6 page.key: The visitor's key goes only to the model router | §4 | The check's key went only to the model router (api.otari.ai), and the page sent no provider a key of its own. |
 
 ## Allium House
 
-Result: FAIL (P1 page.runs)
+Result: PASS. The files and the page meet the Stage 1 criteria. The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests.
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
@@ -111,11 +116,16 @@ Result: FAIL (P1 page.runs)
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| FAIL | P1 page.runs: The page runs its published network on a model | §3, §6 | After the check pressed the start button, the page sent no model request within 15 seconds. A page must run its published network on a model (§3, §6), so send the model request soon after the start button is pressed. INFO: The check drove the page with its generic search. INFO: The check found no key field, so it ran the page without a key, as a site's own default may (§4). INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
+| PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
+| INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
+| PASS | P5 page.partner: The page asks before it contacts a partner | §3.2, §4 | No partner. |
+| PASS | P6 page.key: The visitor's key goes only to the model router | §4 | The check's key went only to the model router (api.otari.ai), and the page sent no provider a key of its own. |
 
 ## Rootbound
 
-Result: FAIL (P1 page.runs)
+Result: PASS. The files and the page meet the Stage 1 criteria. The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests.
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
@@ -141,11 +151,16 @@ Result: FAIL (P1 page.runs)
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| FAIL | P1 page.runs: The page runs its published network on a model | §3, §6 | After the check pressed the start button, the page sent no model request within 15 seconds. A page must run its published network on a model (§3, §6), so send the model request soon after the start button is pressed. INFO: The check drove the page with its generic search. INFO: The check found no key field, so it ran the page without a key, as a site's own default may (§4). INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
+| PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
+| INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
+| PASS | P5 page.partner: The page asks before it contacts a partner | §3.2, §4 | No partner. |
+| PASS | P6 page.key: The visitor's key goes only to the model router | §4 | The check's key went only to the model router (api.otari.ai), and the page sent no provider a key of its own. |
 
 ## Warm Spoon
 
-Result: FAIL (P1 page.runs)
+Result: PASS. The files and the page meet the Stage 1 criteria. The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests.
 
 | Status | Check | Spec | What the checker said |
 | --- | --- | --- | --- |
@@ -171,4 +186,9 @@ Result: FAIL (P1 page.runs)
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| FAIL | P1 page.runs: The page runs its published network on a model | §3, §6 | After the check pressed the start button, the page sent no model request within 15 seconds. A page must run its published network on a model (§3, §6), so send the model request soon after the start button is pressed. INFO: The check drove the page with its generic search. INFO: The check found no key field, so it ran the page without a key, as a site's own default may (§4). INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. INFO: With --local-site, the site's own address on this computer stands for its published address. |
+| INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
+| PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
+| INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
+| PASS | P5 page.partner: The page asks before it contacts a partner | §3.2, §4 | No partner. |
+| PASS | P6 page.key: The visitor's key goes only to the model router | §4 | The check's key went only to the model router (api.otari.ai), and the page sent no provider a key of its own. |

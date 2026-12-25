@@ -35,6 +35,7 @@ export class Board extends EventTarget {
     this.silent = {};
     this.transcript = [];
     this.asked = false;
+    this.exhausted = false; // true when more questions would not help this plan
   }
 
   /** Load partners.json. Every dish starts on, at its printed time. */
@@ -73,6 +74,7 @@ export class Board extends EventTarget {
       ready: (plan || this.before)?.placed.length ?? 0,
       total: on.length,
       busy: this.busy,
+      exhausted: this.exhausted,
       dishes: this.sites.map(site => ({
         id: site.dish, name: site.name, site: site.site, page: site.page, network_url: site.network_url, swatch: site.swatch,
         on: site.on, askable: Boolean(site.network_url), printed: site.printed,
@@ -110,6 +112,7 @@ export class Board extends EventTarget {
     if (!Number.isInteger(count) || count < 1 || count > 4) return no("Shelves must be 1, 2, 3 or 4.");
     this.serve = minutes;
     this.shelves = count;
+    this.exhausted = false;
     this.#changed();
     return { ok: true, ...this.state() };
   }
@@ -120,6 +123,7 @@ export class Board extends EventTarget {
     if (!site) return no(`There is no dish called "${dish}" on this board.`);
     if (typeof on !== "boolean") return no("Say if the dish is on: true or false.");
     site.on = on;
+    this.exhausted = false;
     this.#changed();
     return { ok: true, ...this.state() };
   }
@@ -190,6 +194,7 @@ export class Board extends EventTarget {
         },
         on_event: event => tell(event),
       });
+      this.exhausted = this.plan.left_out.length > 0;
       return { ok: true, ready: this.plan.placed.length, total: on.length, plan: this.#dress(this.plan), questions: this.transcript.length };
     } catch (error) {
       return no(error.message);
@@ -227,6 +232,7 @@ export class Board extends EventTarget {
       delete guest.sends;
       Object.assign(guest, recipe, { on: true });
       this.sites.push(guest);
+      this.exhausted = false;
       return { ok: true, dish: guest.dish, name: guest.name, site: guest.site };
     } catch (error) {
       return no(error.message);
