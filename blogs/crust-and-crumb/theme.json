@@ -1,0 +1,12 @@
+{
+  "dish": "pull-apart-rolls",
+  "swatch": "#1f3a6d",
+  "primary": "#1f3a6d",
+  "paper": "#e9f0fa",
+  "panel": "#ffffff",
+  "ink": "#14213d",
+  "muted": "#4d5a75",
+  "border": "#b9c8e0",
+  "radius": "0px",
+  "font": "\"Trebuchet MS\", \"Segoe UI\", sans-serif"
+}

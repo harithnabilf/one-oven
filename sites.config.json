@@ -1,0 +1,17 @@
+{
+  "oven": {
+    "id": "oven",
+    "site": "One Oven",
+    "network": "one_oven",
+    "worker": "one-oven",
+    "host": "127.0.0.1",
+    "port": 8080
+  },
+  "blogs": [
+    { "id": "crust-and-crumb", "site": "Crust & Crumb", "network": "crust_and_crumb_kitchen", "agent": true, "worker": "one-oven-crust-and-crumb", "host": "localhost", "port": 8081 },
+    { "id": "allium-house", "site": "Allium House", "network": "allium_house_kitchen", "agent": true, "worker": "one-oven-allium-house", "host": "localhost", "port": 8082 },
+    { "id": "rootbound", "site": "Rootbound", "network": "rootbound_kitchen", "agent": true, "worker": "one-oven-rootbound", "host": "localhost", "port": 8083 },
+    { "id": "warm-spoon", "site": "Warm Spoon", "network": "warm_spoon_kitchen", "agent": true, "worker": "one-oven-warm-spoon", "host": "localhost", "port": 8084 },
+    { "id": "card-box", "site": "The Card Box", "network": null, "agent": false, "worker": "one-oven-card-box", "host": "localhost", "port": 8085 }
+  ]
+}

@@ -1,0 +1,242 @@
+// Draws the oven glass, the heat ribbon and the dial from board state.
+// Position lives in four custom properties so CSS can turn the glass on its
+// side on a phone: --a start and --b length along time, --c and --d across shelves.
+import { fromClock } from "./board.js";
+
+const STOPS = [[140, 0x6d0f12], [160, 0xa3160f], [180, 0xd63a12], [200, 0xf58220], [220, 0xffcb3d], [240, 0xfff0b3], [260, 0xfffbe6]];
+const rgb = hex => [hex >> 16, (hex >> 8) & 255, hex & 255];
+const light = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+
+/** One heat scale for the whole page: deep red at 160, orange at 200, pale yellow above 220. */
+export function heat(temp) {
+  const t = Math.min(260, Math.max(140, temp));
+  const high = Math.max(1, STOPS.findIndex(([stop]) => stop >= t));
+  const [[t0, c0], [t1, c1]] = [STOPS[high - 1], STOPS[high]];
+  const mix = rgb(c0).map((v, i) => Math.round(v + (rgb(c1)[i] - v) * ((t - t0) / (t1 - t0))));
+  return { color: `rgb(${mix.join(" ")})`, ink: light(mix) > 0.2 ? "#14201b" : "#ffffff" };
+}
+
+/** 1140 -> "7:00". Dinner is in the evening, so no am or pm. */
+export const face = minutes => `${((Math.floor(minutes / 60) + 11) % 12) + 1}:${String(minutes % 60).padStart(2, "0")}`;
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const put = (node, props) => { for (const [name, value] of Object.entries(props)) node.style.setProperty(`--${name}`, value); };
+
+/** Where every dish sits: planned dishes on their shelf, the rest piled on top at their printed time. */
+export function arrange(state) {
+  const plan = state.plan || state.before;
+  const { shelves } = state;
+  const placed = plan.placed.map(entry => ({ ...entry, fits: true, lane: 0 }));
+  const pile = Array.from({ length: shelves }, () => 0);
+  const base = Array.from({ length: shelves }, (_, i) => (placed.some(entry => entry.shelf === i) ? 1 : 0));
+  const jammed = plan.left_out.map(id => {
+    const entry = state.jam.find(item => item.id === id);
+    let shelf = 0;
+    for (let i = 1; i < shelves; i += 1) if (base[i] + pile[i] < base[shelf] + pile[shelf]) shelf = i;
+    pile[shelf] += 1;
+    return { ...entry, shelf, fits: false, lane: base[shelf] + pile[shelf] - 1 };
+  });
+  return [...placed, ...jammed].map(entry => {
+    const lanes = Math.max(1, base[entry.shelf] + pile[entry.shelf]);
+    const lane = lanes - 1 - entry.lane; // lane 0 stands on the rail, so it is drawn lowest
+    return { ...entry, lanes, c: (entry.shelf + lane / lanes) / shelves, d: 1 / lanes / shelves };
+  });
+}
+
+export class OvenView {
+  constructor(root) {
+    this.root = root;
+    const get = id => root.getElementById(id);
+    Object.assign(this, { plot: get("plot"), ticks: get("ticks"), rails: get("rails"), dishes: get("dishes"), ribbon: get("ribbon"), dinner: get("dinner"), dinnerTime: get("dinner-time"), dial: get("dial"), dialName: get("dial-name") });
+    this.nodes = new Map();
+    this.asking = null; // {id, question} while one recipe is being asked
+    this.frozen = null; // time window held still while the dinner line is dragged
+    this.#dialFace();
+  }
+
+  /** Minutes shown: whole half hours, at least two hours before dinner. */
+  window(state, layout) {
+    const serve = fromClock(state.serve);
+    const first = Math.min(...layout.map(entry => entry.start), ...state.jam.map(entry => entry.start), serve - 115);
+    const span = Math.ceil((serve - first + 5) / 30) * 30;
+    return { from: serve - span, to: serve + span * 0.075, serve };
+  }
+
+  render(state) {
+    const layout = arrange(state);
+    const win = this.frozen || this.window(state, layout);
+    this.win = win;
+    const at = minutes => (minutes - win.from) / (win.to - win.from);
+    this.#dinner(fromClock(state.serve), at);
+    this.#ticks(win, at);
+    this.#rails(state.shelves);
+    this.#dishes(state, layout, at);
+    this.#ribbon(state, layout, at);
+    this.#dialShow(state, layout);
+  }
+
+  #dinner(serve, at) {
+    put(this.dinner, { a: at(serve) });
+    this.dinnerTime.textContent = face(serve);
+    this.dinner.setAttribute("aria-valuenow", serve);
+    this.dinner.setAttribute("aria-valuetext", face(serve));
+  }
+
+  #ticks(win, at) {
+    const marks = [];
+    for (let t = Math.ceil(win.from / 30) * 30; t < win.to; t += 30) marks.push(t);
+    this.ticks.replaceChildren(...marks.map(t => {
+      const node = el("span", t % 60 ? "tick" : "tick tick-hour", face(t));
+      node.classList.toggle("tick-near", Math.abs(at(t) - at(win.serve)) < 0.07);
+      put(node, { a: at(t) });
+      return node;
+    }));
+  }
+
+  #rails(count) {
+    if (this.rails.childElementCount === count) return;
+    this.rails.replaceChildren(...Array.from({ length: count }, (_, i) => {
+      const node = el("span", "rail");
+      put(node, { c: (i + 1) / count });
+      return node;
+    }));
+  }
+
+  #dishes(state, layout, at) {
+    const seen = new Set();
+    for (const entry of layout) {
+      const dish = state.dishes.find(item => item.id === entry.id);
+      seen.add(entry.id);
+      let node = this.nodes.get(entry.id);
+      const fresh = !node;
+      if (fresh) node = this.#make(dish);
+      const { color, ink } = heat(entry.option.temp_c);
+      put(node, { a: at(entry.start), b: at(entry.end) - at(entry.start), c: entry.c, d: entry.d, heat: color, on: ink, tilt: entry.fits ? "0deg" : `${[0.9, -0.8, 0.6, -0.5][entry.lane % 4]}deg` });
+      const asking = this.asking?.id === entry.id ? this.asking.question : null;
+      const said = spoken(state, entry);
+      node.classList.toggle("is-jammed", !entry.fits);
+      node.classList.toggle("is-asking", Boolean(asking));
+      node.classList.toggle("is-silent", dish.status === "silent");
+      node.parts.meta.replaceChildren(el("b", "", `${entry.option.temp_c}°`), ` ${entry.option.minutes} min`);
+      const wait = fromClock(state.serve) - entry.end;
+      if (entry.fits && wait > 0) node.parts.meta.append(el("span", "dish-wait", `out ${face(entry.end)}, waits ${wait}`));
+      const speech = asking ? `Can you do ${asking.temp_c}° and wait ${asking.rest_min} min?`
+        : said ? said.answer.says
+        : dish.status === "silent" ? "No reply. Staying as printed."
+        : !dish.askable && state.plan ? "No agent. Cooked as printed." : "";
+      if (node.parts.says.textContent !== speech) {
+        node.parts.says.textContent = speech;
+        node.parts.says.classList.toggle("is-empty", !speech);
+      }
+      if (fresh) this.dishes.append(node);
+    }
+    for (const [id, node] of this.nodes) if (!seen.has(id)) { node.remove(); this.nodes.delete(id); }
+  }
+
+  #make(dish) {
+    const node = el("article", "dish");
+    node.dataset.dish = dish.id;
+    node.parts = { name: el("h3", "dish-name", dish.name), meta: el("p", "dish-meta"), says: el("p", "dish-says is-empty") };
+    const inner = el("div", "dish-in");
+    inner.append(node.parts.name, node.parts.meta, node.parts.says);
+    node.append(inner);
+    this.nodes.set(dish.id, node);
+    return node;
+  }
+
+  /** Shake the dishes that do not fit, once. */
+  shudder() {
+    for (const node of this.nodes.values()) {
+      if (!node.classList.contains("is-jammed")) continue;
+      node.classList.remove("is-shaking");
+      void node.offsetWidth;
+      node.classList.add("is-shaking");
+      node.addEventListener("animationend", () => node.classList.remove("is-shaking"), { once: true });
+    }
+  }
+
+  #ribbon(state, layout, at) {
+    const plan = state.plan || state.before;
+    let parts;
+    if (!plan.left_out.length) {
+      parts = plan.temps.map(({ from, to, temp_c }) => ({ from, to, temps: [temp_c] }));
+    } else {
+      const edges = [...new Set(layout.flatMap(entry => [entry.start, entry.end]))].sort((a, b) => a - b);
+      parts = [];
+      for (let i = 0; i + 1 < edges.length; i += 1) {
+        const temps = [...new Set(layout.filter(entry => entry.start < edges[i + 1] && entry.end > edges[i]).map(entry => entry.option.temp_c))].sort((a, b) => a - b);
+        const last = parts.at(-1);
+        if (!temps.length) continue;
+        if (last && last.to === edges[i] && String(last.temps) === String(temps)) last.to = edges[i + 1];
+        else parts.push({ from: edges[i], to: edges[i + 1], temps });
+      }
+    }
+    this.ribbon.replaceChildren(...parts.map(({ from, to, temps }) => {
+      const node = el("span", temps.length > 1 ? "warm warm-clash" : "warm");
+      const width = 10;
+      const stripes = temps.map((temp, i) => `${heat(temp).color} ${i * width}px ${(i + 1) * width}px`).join(", ");
+      put(node, { a: at(from), b: at(to) - at(from), fill: temps.length > 1 ? `repeating-linear-gradient(115deg, ${stripes})` : heat(temps[0]).color, on: heat(temps[0]).ink });
+      const label = temps.length > 1 ? `${temps.join("° or ")}°?` : `${temps[0]}°`;
+      node.append(el("b", "", label));
+      return node;
+    }));
+  }
+
+  #dialFace() {
+    const svg = (tag, attrs, text) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+      if (text) node.textContent = text;
+      return node;
+    };
+    this.svg = svg;
+    this.numerals = new Map();
+    const point = (temp, r) => { const a = ((temp - 200) * 2.6 * Math.PI) / 180; return [Math.sin(a) * r, -Math.cos(a) * r]; };
+    this.dial.replaceChildren();
+    for (let t = 150; t <= 250; t += 5) {
+      const [x1, y1] = point(t, 78), [x2, y2] = point(t, t % 20 ? 83 : 88);
+      this.dial.append(svg("line", { x1, y1, x2, y2, class: t % 20 ? "dial-tick" : "dial-tick dial-tick-big" }));
+    }
+    for (const t of [160, 180, 200, 220, 240]) {
+      const [x, y] = point(t, 94);
+      const side = t === 200 ? "middle" : t < 200 ? "end" : "start";
+      const node = svg("text", { x, y: t === 200 ? y - 1 : y + 6, "text-anchor": side, class: "dial-n" }, String(t));
+      this.numerals.set(t, node);
+      this.dial.append(node);
+    }
+    this.dial.append(svg("circle", { r: 72, class: "dial-ring" }), svg("circle", { r: 62, class: "dial-knob" }), svg("circle", { r: 46, class: "dial-cap" }));
+    this.hands = svg("g", {});
+    this.dial.append(this.hands);
+  }
+
+  #dialShow(state, layout) {
+    const plan = state.plan || state.before;
+    const jammed = plan.left_out.length > 0;
+    this.plot.classList.toggle("is-ready", !jammed && plan.placed.length > 0);
+    put(this.plot, { glow: heat(plan.temps.at(-1)?.temp_c ?? 180).color });
+    const temps = jammed ? [...new Set(layout.map(entry => entry.option.temp_c))].sort((a, b) => a - b) : [...new Set(plan.temps.map(part => part.temp_c))];
+    for (const [temp, node] of this.numerals) {
+      node.classList.toggle("is-on", temps.includes(temp));
+    }
+    while (this.hands.childElementCount > Math.max(1, temps.length)) this.hands.lastChild.remove();
+    while (this.hands.childElementCount < temps.length) this.hands.append(this.svg("line", { x1: 0, y1: -30, x2: 0, y2: -60, class: "dial-hand" }));
+    [...this.hands.children].forEach((hand, i) => {
+      hand.style.transform = `rotate(${((temps[i] ?? 200) - 200) * 2.6}deg)`;
+      hand.style.stroke = heat(temps[i] ?? 200).color;
+    });
+    const words = !temps.length ? "Oven off" : jammed ? (temps.length > 1 ? `${temps.length} settings wanted` : `${temps[0]}°`) : temps.length > 1 ? temps.map(temp => `${temp}°`).join(", then ") : `${temps[0]}° all the way`;
+    this.dialName.textContent = words;
+    this.dial.setAttribute("aria-label", `Oven temperature: ${words}`);
+  }
+}
+
+/** The recipe's own line for the option in the plan, or its latest line. */
+export function spoken(state, entry) {
+  const lines = state.transcript.filter(line => line.id === entry.id);
+  return lines.findLast(line => line.answer.offer.temp_c === entry.option.temp_c && line.answer.offer.minutes === entry.option.minutes) || lines.at(-1);
+}

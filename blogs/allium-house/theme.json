@@ -1,0 +1,12 @@
+{
+  "dish": "onion-tart",
+  "swatch": "#2f6b3c",
+  "primary": "#2a5f36",
+  "paper": "#eef6ec",
+  "panel": "#ffffff",
+  "ink": "#17261a",
+  "muted": "#4e6152",
+  "border": "#bfd3c0",
+  "radius": "18px",
+  "font": "Georgia, \"Times New Roman\", serif"
+}

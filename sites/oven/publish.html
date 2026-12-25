@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Give your recipe an agent | One Oven</title>
+  <meta name="description" content="Paste a recipe page, say how far the dish bends, and download a small site whose agent answers for it. Everything happens in your browser.">
+  <!-- This policy is what makes "nothing is uploaded" true: the page can only talk to its own files. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <link rel="preload" href="fonts/archivo-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="publish.css">
+  <script type="module" src="js/publish.js"></script>
+</head>
+<body>
+  <a class="skip" href="#paste">Skip to step 1</a>
+
+  <header class="top">
+    <a class="home" href="./">Back to One Oven</a>
+    <div class="title">
+      <h1>Give your recipe an agent</h1>
+      <p>Readers ask if it can go in at another temperature. Write your answer once, and your own site gives it to them and to their agents.</p>
+    </div>
+    <p class="private"><strong>Nothing is uploaded.</strong> Your recipe stays in this tab. The ZIP is made here too.</p>
+  </header>
+
+  <main>
+    <div class="steps">
+
+      <section class="paste" id="paste" aria-labelledby="paste-title">
+        <h2 id="paste-title"><span class="num" aria-hidden="true">1</span> Paste your recipe page</h2>
+        <p class="hint" id="source-hint">Open your recipe page and press <kbd>Ctrl</kbd> <kbd>U</kbd> to see its source (<kbd>Option</kbd> <kbd>Command</kbd> <kbd>U</kbd> on a Mac). Copy all of it and paste it here. The recipe card's JSON-LD alone works too.</p>
+        <label class="hidden" for="source">Recipe page HTML or JSON-LD</label>
+        <textarea id="source" spellcheck="false" autocomplete="off" aria-describedby="source-hint" placeholder="Paste HTML or JSON-LD"></textarea>
+        <div class="actions">
+          <button type="button" id="use-sample">Use a sample</button>
+          <label class="button" for="open-file">Open a file</label>
+          <input class="hidden" type="file" id="open-file" accept=".html,.htm,.json,.txt,text/html,application/json">
+          <button type="button" class="quiet" id="clear" hidden>Clear</button>
+        </div>
+        <p class="status" id="found" role="status"></p>
+        <ul class="notes" id="warnings" hidden></ul>
+        <div class="names">
+          <div class="field">
+            <label for="name">Recipe</label>
+            <input type="text" id="name" maxlength="80" autocomplete="off" data-key="name">
+            <p class="problem" id="name-problem" hidden></p>
+          </div>
+          <div class="field">
+            <label for="site">Your site's name</label>
+            <input type="text" id="site" maxlength="60" autocomplete="off" data-key="site">
+            <p class="problem" id="site-problem" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="bends" id="bends" aria-labelledby="bends-title">
+        <div class="heading">
+          <h2 id="bends-title"><span class="num" aria-hidden="true">2</span> Say how far it bends</h2>
+          <fieldset class="units">
+            <legend class="hidden">Temperature unit</legend>
+            <label><input type="radio" name="unit" value="c" checked><span>°C</span></label>
+            <label><input type="radio" name="unit" value="f"><span>°F</span></label>
+          </fieldset>
+        </div>
+        <p class="hint">List only settings you would stand behind. The agent never offers anything else.</p>
+        <div id="rows"></div>
+        <button type="button" id="add-row">Add a setting</button>
+        <fieldset class="limits">
+          <legend>Its limits</legend>
+          <div class="field">
+            <label for="limit-min">Never under</label>
+            <div class="with-unit"><input type="number" inputmode="numeric" id="limit-min" data-key="limit.min_temp_c"><span class="unit" aria-hidden="true">°C</span></div>
+          </div>
+          <div class="field">
+            <label for="limit-max">Never over</label>
+            <div class="with-unit"><input type="number" inputmode="numeric" id="limit-max" data-key="limit.max_temp_c"><span class="unit" aria-hidden="true">°C</span></div>
+          </div>
+          <div class="field why">
+            <label for="limit-text">Because</label>
+            <input type="text" id="limit-text" maxlength="140" autocomplete="off" data-key="limit.text" placeholder="Under 180 the base goes soft.">
+          </div>
+        </fieldset>
+        <ul class="problems" id="problems" role="status" hidden></ul>
+        <p class="hint" id="unit-note" hidden>The file stores °C, using the usual oven chart: 350 °F is 180 °C, 400 °F is 200 °C.</p>
+        <details class="file">
+          <summary>See the file this writes</summary>
+          <pre id="flex-preview" tabindex="0" aria-label="flex.json"></pre>
+        </details>
+      </section>
+
+      <section class="try" id="try" aria-labelledby="try-title">
+        <div class="glass">
+          <h2 id="try-title"><span class="num" aria-hidden="true">3</span> Ask it</h2>
+          <div class="ask">
+            <label for="ask-temp">Could it go in at <output id="ask-temp-out" for="ask-temp">160 °C</output></label>
+            <div class="slider heat"><div class="ticks" id="ticks" aria-hidden="true"></div><input type="range" id="ask-temp" min="140" max="240" step="5" value="160"></div>
+            <label for="ask-rest">and wait <output id="ask-rest-out" for="ask-rest">20 min</output> on the side?</label>
+            <div class="slider"><input type="range" id="ask-rest" min="0" max="90" step="5" value="20"></div>
+          </div>
+          <div class="reply" aria-live="polite">
+            <p class="says" id="says">Paste a recipe, or use the sample, and it answers here.</p>
+            <p class="offer" id="offer"></p>
+          </div>
+          <div class="shelf" id="shelf" aria-hidden="true">
+            <div class="block" id="block"></div>
+            <div class="wait" id="wait"></div>
+            <div class="dinner"><span>Dinner</span></div>
+          </div>
+        </div>
+
+        <form class="get" id="get" novalidate>
+          <div class="field">
+            <label for="origin">Where will it live?</label>
+            <input type="text" inputmode="url" id="origin" spellcheck="false" autocapitalize="off" autocomplete="off" data-key="origin" placeholder="https://oven.yourblog.com" aria-describedby="origin-hint origin-problem">
+            <p class="problem" id="origin-problem" hidden></p>
+            <p class="hint" id="origin-hint">An address of its own, with no folder after it. No site yet? Pick a name on a free host first.</p>
+          </div>
+          <button type="submit" class="main" id="download">Download my agent site</button>
+          <p class="status" id="download-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <div class="after">
+      <section aria-labelledby="inside-title">
+        <h2 id="inside-title">What is in the ZIP</h2>
+        <dl id="inside"></dl>
+      </section>
+
+      <section aria-labelledby="host-title">
+        <h2 id="host-title">Put it online</h2>
+        <ol>
+          <li>Unzip the file. You get one folder of plain files, with nothing to install.</li>
+          <li>Put the files at the top of the address you typed above. Netlify Drop and Cloudflare Pages both take the folder by drag and drop, and any web host with HTTPS will do.</li>
+          <li>On another host, send the header <code>Access-Control-Allow-Origin: *</code> with the files. The <code>_headers</code> file already does this on Netlify and Cloudflare.</li>
+          <li>Open <code id="check-url">https://oven.yourblog.com/agent-manifest.json</code>. If you see text and no error page, your agent can be found.</li>
+          <li>Link to it from your recipe page, so readers can ask it too.</li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="board-title">
+        <h2 id="board-title">Put it on the board</h2>
+        <ol>
+          <li>Copy your agent's address:
+            <span class="copy"><code id="network-url">https://oven.yourblog.com/your_site_kitchen</code><button type="button" id="copy">Copy</button></span>
+          </li>
+          <li>Open <a href="./">One Oven</a> and choose <strong>Add a recipe site</strong>.</li>
+          <li>Paste the address. One Oven asks the visitor before it contacts your site. Then your dish joins the others in the oven.</li>
+        </ol>
+        <p class="hint">Changed your mind about a setting? Make a new ZIP here and replace the files.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>The ZIP follows the open Agentic Web specification and includes its official browser runtime (Apache-2.0). Recipe Flex, the format of <code>flex.json</code>, is our proposal and not a standard. The sample recipe was written for this demo.</p>
+  </footer>
+</body>
+</html>

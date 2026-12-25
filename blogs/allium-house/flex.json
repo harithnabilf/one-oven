@@ -1,0 +1,12 @@
+{
+  "flex_version": 1,
+  "dish": "onion-tart",
+  "name": "Onion and cheese tart",
+  "site": "Allium House",
+  "url": "{{ORIGIN_ALLIUM_HOUSE}}/",
+  "printed": { "temp_c": 200, "minutes": 35, "rest_max_min": 10 },
+  "bends": [
+    { "temp_c": 180, "minutes": 45, "rest_max_min": 40, "note": "Start it on a hot tray and the base stays crisp." }
+  ],
+  "limit": { "min_temp_c": 180, "max_temp_c": 200, "text": "Under 180 the base goes soft." }
+}

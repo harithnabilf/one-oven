@@ -1,0 +1,13 @@
+{
+  "flex_version": 1,
+  "dish": "apple-crumble",
+  "name": "Apple and oat crumble",
+  "site": "Warm Spoon",
+  "url": "{{ORIGIN_WARM_SPOON}}/",
+  "printed": { "temp_c": 180, "minutes": 40, "rest_max_min": 15 },
+  "bends": [
+    { "temp_c": 160, "minutes": 55, "rest_max_min": 45, "note": "The topping comes out paler and softer." },
+    { "temp_c": 180, "minutes": 40, "rest_max_min": 75, "note": "Keep it covered. It is served warm, not hot." }
+  ],
+  "limit": { "min_temp_c": 160, "max_temp_c": 180, "text": "Under 160 the topping stays pale. Over 180 it browns before the apples soften." }
+}

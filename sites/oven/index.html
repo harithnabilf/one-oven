@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Oven: five recipe sites, one dinner time</title>
+  <meta name="description" content="Five dishes from five recipe websites and one oven. Ask each recipe's own site how far it can bend, and get one plan that fits.">
+  <meta name="theme-color" content="#dbe8e0">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1.5' y='1.5' width='29' height='29' rx='6' fill='%23dbe8e0' stroke='%2314201b' stroke-width='3'/%3E%3Crect x='7' y='12' width='18' height='13' rx='2' fill='%2314201b'/%3E%3Crect x='9' y='17' width='14' height='5' fill='%23f58220'/%3E%3Cpath d='M8 7.5h16' stroke='%2314201b' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/archivo-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#plan">Skip to the plan</a>
+<main>
+  <section class="cooker" aria-labelledby="title">
+    <header class="panel">
+      <div class="badge">
+        <h1 id="title">One Oven</h1>
+        <p>Five dishes, five recipe websites, one dinner time. Ask each recipe’s own site how far it can bend.</p>
+      </div>
+
+      <div class="controls">
+        <div class="control">
+          <div class="clock">
+            <button type="button" class="nudge" data-nudge="-15" aria-label="Dinner 15 minutes earlier">−</button>
+            <label class="clock-face"><span>Dinner</span><input id="serve" type="time" step="300" value="19:00" aria-label="Dinner time"></label>
+            <button type="button" class="nudge" data-nudge="15" aria-label="Dinner 15 minutes later">+</button>
+          </div>
+        </div>
+        <div class="control">
+          <svg class="dial" id="dial" viewBox="-138 -116 276 206" role="img" aria-label="Oven temperature"></svg>
+          <span class="control-name" id="dial-name">Oven</span>
+        </div>
+        <fieldset class="control shelves" id="shelves">
+          <legend class="sr">Oven shelves</legend>
+          <div class="knob-wrap">
+            <span class="knob" aria-hidden="true"><i></i></span>
+            <label style="--n:0"><input type="radio" name="shelves" value="1"><span>1</span></label>
+            <label style="--n:1"><input type="radio" name="shelves" value="2"><span>2</span></label>
+            <label style="--n:2"><input type="radio" name="shelves" value="3"><span>3</span></label>
+            <label style="--n:3"><input type="radio" name="shelves" value="4"><span>4</span></label>
+          </div>
+          <span class="control-name" aria-hidden="true">Shelves</span>
+        </fieldset>
+      </div>
+
+      <div class="score">
+        <p class="count" id="count" aria-live="polite"><span class="count-n"><b id="ready">0</b> of <b id="total">0</b></span> <span class="count-by" id="count-by">ready by 7:00</span></p>
+        <div class="score-buttons">
+          <button type="button" class="button button-main" id="ask">Ask the cooks</button>
+          <button type="button" class="button button-quiet" id="again">Start over</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="door">
+      <div class="handle" aria-hidden="true"></div>
+      <div class="glass">
+        <div class="plot" id="plot">
+          <div class="ticks" id="ticks" aria-hidden="true"></div>
+          <div class="rails" id="rails" aria-hidden="true"></div>
+          <div class="dishes" id="dishes"></div>
+          <div class="ribbon" id="ribbon" aria-hidden="true"></div>
+          <div class="dinner" id="dinner" role="slider" tabindex="0" aria-label="Dinner line. Drag it, or use the arrow keys." aria-valuemin="360" aria-valuemax="1435" aria-valuenow="1140" aria-valuetext="7:00"><span class="dinner-flag">Dinner <b id="dinner-time">7:00</b></span></div>
+        </div>
+      </div>
+      <p class="caption" id="caption" role="status"></p>
+    </div>
+
+    <div class="drawer">
+      <ul class="switches" id="switches" aria-label="Dishes for this dinner"></ul>
+      <details class="add">
+        <summary>Add a recipe site</summary>
+        <form id="add-form">
+          <label for="add-url">Agent address of a recipe site</label>
+          <div class="add-row">
+            <input id="add-url" name="url" type="url" required placeholder="https://site.example/my_kitchen" autocomplete="off" spellcheck="false">
+            <button type="submit" class="button">Add it</button>
+          </div>
+          <p id="add-note" role="status">Works with any site made with our <a href="publish.html">recipe agent tool</a>.</p>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <section class="gave" id="plan" aria-labelledby="gave-title">
+    <h2 id="gave-title">What each dish gave up</h2>
+    <p class="lead" id="gave-lead"></p>
+    <ul class="gave-list" id="gave-list"></ul>
+  </section>
+
+  <section class="lower">
+    <div class="fridge" aria-labelledby="fridge-title">
+      <div class="note" id="fridge-note">
+        <h2 id="fridge-title">Fridge plan</h2>
+        <p class="note-for" id="fridge-for"></p>
+        <ol id="fridge-list"></ol>
+        <p class="note-small" id="fridge-small"></p>
+      </div>
+      <div class="note-buttons">
+        <button type="button" class="button" id="print">Print it</button>
+        <button type="button" class="button" id="ics">Add to calendar (.ics)</button>
+      </div>
+    </div>
+    <div class="left" aria-labelledby="left-title">
+      <h2 id="left-title">What left this page</h2>
+      <p class="lead" id="left-lead"></p>
+      <ol class="log" id="log"></ol>
+    </div>
+  </section>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask in your own words</h2>
+    <p>Change the dinner, ask why a dish moved, or ask a recipe site about swaps, tins and cooking ahead. The board above works without this.</p>
+    <p class="assistant-note">Your messages and this page’s data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <section class="publish-link">
+    <h2>Give your recipe an agent</h2>
+    <p>Have a recipe page? Say how far the dish can bend, and download a small site that answers for you.</p>
+    <a class="button button-main" href="publish.html">Make a recipe agent</a>
+  </section>
+</main>
+<footer class="foot">
+  <p>The five recipes and recipe sites are samples written for this demo. Their times have not been kitchen-tested. Recipe Flex, the format they use to say how far a dish can bend, is a proposal and not a standard.</p>
+</footer>
+</body>
+</html>

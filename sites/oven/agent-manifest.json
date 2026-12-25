@@ -1,0 +1,90 @@
+{
+  "brand": "One Oven",
+  "networks": [
+    {
+      "name": "one_oven",
+      "front_man": "host",
+      "hocon": "./one_oven.network.json",
+      "description": "Five dishes from five recipe sites, one oven. Ask each recipe's own site how far its dish can bend, and fit them all in before dinner.",
+      "tags": [
+        "cooking",
+        "planning",
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Get everything ready for dinner. Ask the recipe sites if you need to.",
+        "Which dishes are in each other's way right now?",
+        "Move dinner to 7:30 pm and give me three shelves.",
+        "Could the onion tart bake at 180 and then wait half an hour?",
+        "What goes into the apple crumble? Please ask its own site.",
+        "Can you switch my real oven on at five?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "{{ORIGIN_CRUST_AND_CRUMB}}",
+    "{{ORIGIN_ALLIUM_HOUSE}}",
+    "{{ORIGIN_ROOTBOUND}}",
+    "{{ORIGIN_WARM_SPOON}}"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Contacts only the four recipe sites in allowed_peers, and only after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "one_oven",
+    "front_man": "host",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1d5a45"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "one_oven",
+        "front_man": "host",
+        "aliases": [
+          "one_oven",
+          "host"
+        ],
+        "url": "one_oven"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_board",
+      "set_dinner",
+      "set_dish",
+      "ask_cook",
+      "make_plan",
+      "start_over",
+      "plan_oven"
+    ]
+  }
+}

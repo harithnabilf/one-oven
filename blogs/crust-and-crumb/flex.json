@@ -1,0 +1,13 @@
+{
+  "flex_version": 1,
+  "dish": "pull-apart-rolls",
+  "name": "Pull-apart seeded rolls",
+  "site": "Crust & Crumb",
+  "url": "{{ORIGIN_CRUST_AND_CRUMB}}/",
+  "printed": { "temp_c": 220, "minutes": 20, "rest_max_min": 15 },
+  "bends": [
+    { "temp_c": 200, "minutes": 25, "rest_max_min": 20, "note": "The crust is a little softer." },
+    { "temp_c": 180, "minutes": 30, "rest_max_min": 30, "note": "Lay a clean tea towel over the tin to keep them warm." }
+  ],
+  "limit": { "min_temp_c": 180, "max_temp_c": 220, "text": "Under 180 the crust stays pale. Over 220 the seeds burn." }
+}

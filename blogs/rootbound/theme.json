@@ -1,0 +1,12 @@
+{
+  "dish": "roast-roots",
+  "swatch": "#c2510c",
+  "primary": "#a8430a",
+  "paper": "#f1f2ed",
+  "panel": "#ffffff",
+  "ink": "#241a12",
+  "muted": "#5f5347",
+  "border": "#d2cdc3",
+  "radius": "6px",
+  "font": "Verdana, Geneva, \"DejaVu Sans\", sans-serif"
+}

@@ -1,0 +1,13 @@
+{
+  "flex_version": 1,
+  "dish": "roast-roots",
+  "name": "Honey-roast carrots and parsnips",
+  "site": "Rootbound",
+  "url": "{{ORIGIN_ROOTBOUND}}/",
+  "printed": { "temp_c": 200, "minutes": 45, "rest_max_min": 5 },
+  "bends": [
+    { "temp_c": 220, "minutes": 35, "rest_max_min": 10, "note": "Turn them twice, because the honey catches faster." },
+    { "temp_c": 180, "minutes": 55, "rest_max_min": 20, "note": "They come out softer, with less crust." }
+  ],
+  "limit": { "min_temp_c": 180, "max_temp_c": 220, "text": "Under 180 they steam. Over 220 the honey burns." }
+}
