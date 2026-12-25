@@ -100,5 +100,5 @@ If a model makes up a site's answer without asking, the line says "No recipe sit
 
 - Two models. The hosted one had one run of each message, and the small one had two. Answers vary from run to run: six of 12 could easily have been five or seven.
 - No paid model and no Otari model was tried.
-- The same six messages were used to tune the wording and to test it.
-- The results were judged once, by the AI agent that wrote the wording and ran the test, against the board and the recipe pages.
+- The wording was tuned on the small model's six messages. The hosted test used the same six, with two slightly reworded, so neither test is on fresh questions.
+- An AI agent judged each result once, against the board and the recipe pages. For the small model it was the same agent that wrote the wording. For the hosted model it was another agent, which also ran that test.
