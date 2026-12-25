@@ -23,12 +23,26 @@ export function tokenName(id) {
   return `ORIGIN_${id.toUpperCase().replaceAll("-", "_")}`;
 }
 
+/** Read sites.config.json. */
+async function readConfig() {
+  return JSON.parse(await readFile(path.join(ROOT, "sites.config.json"), "utf8"));
+}
+
+/** Read the address of the source code, for {{REPO_URL}}. An empty one means there is no link yet. */
+async function readRepo() {
+  const { repo = "" } = await readConfig();
+  if (repo !== "" && !/^https:\/\/[\w./~-]+$/.test(repo)) {
+    throw new Error('"repo" in sites.config.json must be empty or a plain https address, such as https://github.com/name/project.');
+  }
+  return repo;
+}
+
 /** Read sites.config.json and work out each site's origin for this build. */
 export async function readSites({ live = null, basePort = null } = {}) {
   if (live !== null && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(live)) {
     throw new Error("--live needs your workers.dev subdomain, such as my-name.");
   }
-  const config = JSON.parse(await readFile(path.join(ROOT, "sites.config.json"), "utf8"));
+  const config = await readConfig();
   return [config.oven, ...config.blogs].map((site, index) => {
     const port = basePort === null ? site.port : basePort + index;
     const origin = live ? `https://${site.worker}.${live}.workers.dev` : `http://${site.host}:${port}`;
@@ -36,9 +50,9 @@ export async function readSites({ live = null, basePort = null } = {}) {
   });
 }
 
-/** Replace {{ORIGIN_*}} in a text. */
-export function fillTokens(text, sites) {
-  let out = text;
+/** Replace {{ORIGIN_*}} and {{REPO_URL}} in a text. */
+export function fillTokens(text, sites, repo) {
+  let out = text.replaceAll("{{REPO_URL}}", repo);
   for (const site of sites) {
     out = out.replaceAll(`{{${tokenName(site.id)}}}`, site.origin);
   }
@@ -55,12 +69,12 @@ async function listFiles(folder) {
 }
 
 /** Fill the tokens in every text file under a folder, leaving the runtime alone. */
-async function fillFolder(folder, sites, log) {
+async function fillFolder(folder, sites, repo, log) {
   for (const file of await listFiles(folder)) {
     if (file.startsWith("runtime/") || !TEXT.has(path.extname(file))) continue;
     const full = path.join(folder, file);
     const text = await readFile(full, "utf8");
-    const filled = fillTokens(text, sites);
+    const filled = fillTokens(text, sites, repo);
     if (filled !== text) await writeFile(full, filled);
     const left = filled.match(/\{\{ORIGIN_[A-Z_]+\}\}/);
     if (left) log.warn(`${file} uses ${left[0]}, which is not a site in sites.config.json.`);
@@ -96,6 +110,7 @@ async function ovenHeaders(folder, network) {
   // The page may load scripts from its own site only. The bridge stays open to framing.
   const policy = "  Content-Security-Policy: script-src 'self' blob:; object-src 'none'; base-uri 'none'";
   const lines = ["/", policy, "/index.html", policy, ...open.flatMap((file) => [file, "  Access-Control-Allow-Origin: *"])];
+  lines.push(`/${network}.hocon`, "  Access-Control-Allow-Origin: *", "  Content-Type: text/plain; charset=utf-8");
   lines.push("/runtime/sandbox-worker.js", "  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'");
   return `${lines.join("\n")}\n`;
 }
@@ -116,7 +131,7 @@ async function copyRuntime(folder) {
 }
 
 /** Build one recipe blog. Returns its partners.json entry, or null when sources are missing. */
-async function buildBlog(site, sites, dist, log) {
+async function buildBlog(site, sites, repo, dist, log) {
   const source = path.join(ROOT, "blogs", site.id);
   const folder = path.join(dist, site.id);
   const pageFile = path.join(source, "recipe.html");
@@ -125,7 +140,7 @@ async function buildBlog(site, sites, dist, log) {
     return null;
   }
   const { fromJsonLd, makeSite } = await import(pathToFileURL(path.join(ROOT, "kit/site.mjs")));
-  const page = fillTokens(await readFile(pageFile, "utf8"), sites);
+  const page = fillTokens(await readFile(pageFile, "utf8"), sites, repo);
   const theme = JSON.parse(await readFile(path.join(source, "theme.json"), "utf8"));
   const recipe = fromJsonLd(page);
   await mkdir(folder, { recursive: true });
@@ -144,7 +159,8 @@ async function buildBlog(site, sites, dist, log) {
     await writeFiles(folder, new Map([["index.html", page]]));
     return entry;
   }
-  const flex = JSON.parse(fillTokens(await readFile(path.join(source, "flex.json"), "utf8"), sites));
+  const flex = JSON.parse(fillTokens(await readFile(path.join(source, "flex.json"), "utf8"), sites, repo));
+  // No publishTable, so the sample sites answer questions and do not publish flex.json.
   const files = makeSite({ recipe, flex, network: site.network, brand: site.site, origin: site.origin, theme, page });
   await writeFiles(folder, files);
   await copyRuntime(folder);
@@ -160,7 +176,7 @@ async function buildBlog(site, sites, dist, log) {
 }
 
 /** Build the oven page from sites/oven. */
-async function buildOven(site, sites, partners, dist, log) {
+async function buildOven(site, sites, partners, repo, dist, log) {
   const folder = path.join(dist, site.id);
   await cp(path.join(ROOT, "sites/oven"), folder, { recursive: true });
   await copyRuntime(folder);
@@ -175,7 +191,7 @@ async function buildOven(site, sites, partners, dist, log) {
   if (!existsSync(path.join(folder, "_headers"))) {
     await writeFile(path.join(folder, "_headers"), await ovenHeaders(folder, site.network));
   }
-  await fillFolder(folder, sites, log);
+  await fillFolder(folder, sites, repo, log);
   if (existsSync(path.join(folder, `${site.network}.hocon`)) && existsSync(path.join(folder, "agent-manifest.json"))) {
     log.network(site, runNetworkBuilder(folder, site.network, false));
   } else {
@@ -208,6 +224,7 @@ export async function build({ live = null, basePort = null, out = path.join(ROOT
     },
   };
   const sites = await readSites({ live, basePort });
+  const repo = await readRepo();
   // Remove only what this script writes, so a wrong --out cannot empty another folder.
   await mkdir(dist, { recursive: true });
   for (const site of sites) {
@@ -215,10 +232,10 @@ export async function build({ live = null, basePort = null, out = path.join(ROOT
   }
   const partners = [];
   for (const site of sites.slice(1)) {
-    const entry = await buildBlog(site, sites, dist, log);
+    const entry = await buildBlog(site, sites, repo, dist, log);
     if (entry) partners.push(entry);
   }
-  await buildOven(sites[0], sites, partners, dist, log);
+  await buildOven(sites[0], sites, partners, repo, dist, log);
   // Only a live build can be deployed, so a local build leaves no deploy config behind.
   for (const site of sites) {
     const config = path.join(dist, `${site.id}.wrangler.jsonc`);

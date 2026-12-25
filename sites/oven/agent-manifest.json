@@ -35,7 +35,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Contacts only the four recipe sites in allowed_peers, and only after the visitor agrees."
+    "note": "The agents here contact only the four recipe sites in allowed_peers. A visitor can add another site to the board by its address. Either way, the visitor must agree first."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

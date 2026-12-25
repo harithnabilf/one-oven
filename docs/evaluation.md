@@ -24,7 +24,9 @@ This file is written by that command. Every number except the times is the same 
 | **One Oven: `negotiate()`** | 1221 of 2197 (55.6%) | 12 of 400 (3.0%) | 6.5 (most 12) |
 | Every temperature on the board, asked up front with no wait | 1209 of 2197 (55.0%) | 11 of 400 (2.8%) | 14.5 (most 35) |
 | Every temperature on the board, asked up front at waits of 0, 30, 60 and 90 | 1226 of 2197 (55.8%) | 12 of 400 (3.0%) | 57.1 (most 140) |
-| Ceiling: the planner sees every option each reachable site declares | 1227 of 2197 (55.8%) | 12 of 400 (3.0%) | not a real option |
+| Every declared setting known (one file per site, if every site published its table) | 1227 of 2197 (55.8%) | 12 of 400 (3.0%) | 0, and 4.0 files read |
+
+The last row is the ceiling: no way of planning can fit more dishes. Where recipe sites publish their tables, reading them is the better choice, and asking is for sites that do not publish one, that answer from a server, or that are asked an open question.
 
 - Asking helped in 346 of 400 dinners (86.5%). In 54 dinners something was left out and asking did not add a dish.
 - Against the 4-wait survey, `negotiate()` used 11.4% of the questions. It fitted fewer dishes in 5 dinners and more in 0.
@@ -56,8 +58,8 @@ Dinners it lost. Look at one with `node scripts/evaluate.mjs --seed 1900 --case 
 
 | | Median | 95th percentile | Slowest |
 | --- | --- | --- | --- |
-| One exact plan, every option known | 0.05 ms | 0.15 ms | 0.70 ms |
-| All the planning in one `negotiate()` (no network) | 1.69 ms | 13.1 ms | 98.3 ms |
+| One exact plan, every option known | 0.05 ms | 0.13 ms | 4.21 ms |
+| All the planning in one `negotiate()` (no network) | 1.60 ms | 15.7 ms | 82.9 ms |
 
 Every plan above was proved best by the solver. None hit the search limit.
 

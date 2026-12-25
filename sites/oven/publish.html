@@ -42,7 +42,7 @@
         <div class="names">
           <div class="field">
             <label for="name">Recipe</label>
-            <input type="text" id="name" maxlength="80" autocomplete="off" data-key="name">
+            <input type="text" id="name" maxlength="100" autocomplete="off" data-key="name">
             <p class="problem" id="name-problem" hidden></p>
           </div>
           <div class="field">
@@ -77,14 +77,14 @@
           </div>
           <div class="field why">
             <label for="limit-text">Because</label>
-            <input type="text" id="limit-text" maxlength="140" autocomplete="off" data-key="limit.text" placeholder="Under 180 the base goes soft.">
+            <input type="text" id="limit-text" maxlength="160" autocomplete="off" data-key="limit.text" placeholder="Under 180 the base goes soft.">
           </div>
         </fieldset>
         <ul class="problems" id="problems" role="status" hidden></ul>
         <p class="hint" id="unit-note" hidden>The file stores °C, using the usual oven chart: 350 °F is 180 °C, 400 °F is 200 °C.</p>
         <details class="file">
-          <summary>See the file this writes</summary>
-          <pre id="flex-preview" tabindex="0" aria-label="flex.json"></pre>
+          <summary>See these settings as data</summary>
+          <pre id="flex-preview" tabindex="0" aria-label="Your settings as Recipe Flex data"></pre>
         </details>
       </section>
 
@@ -115,6 +115,7 @@
             <p class="problem" id="origin-problem" hidden></p>
             <p class="hint" id="origin-hint">Use an address with no folder after it. No site yet? Pick a name on a free host first.</p>
           </div>
+          <label class="check"><input type="checkbox" id="publish-table"> Also publish all my settings as one table</label>
           <button type="submit" class="main" id="download">Download my agent site</button>
           <p class="status" id="download-status" role="status"></p>
         </form>
@@ -125,6 +126,8 @@
       <section aria-labelledby="inside-title">
         <h2 id="inside-title">What is in the ZIP</h2>
         <dl id="inside"></dl>
+        <p class="hint">By default your site answers one question at a time and does not publish the full list of your settings. That is a courtesy and not a secret. A site made only of files has to carry them, so anyone can open <code>recipe-data.js</code> and read them all.</p>
+        <p class="hint">Happy to share them? Tick <strong>Also publish all my settings as one table</strong> in step 3. Your page then shows the table, and <code>flex.json</code> gives it to other sites. If you want them kept private, do not use this ZIP. Answer from a server of your own with the same two actions, <code>get_recipe</code> and <code>can_it_bend</code>.</p>
       </section>
 
       <section aria-labelledby="host-title">
@@ -153,7 +156,8 @@
   </main>
 
   <footer>
-    <p>The ZIP follows the open Agentic Web specification and includes its official browser runtime (Apache-2.0). Recipe Flex, the format of <code>flex.json</code>, is our proposal and not a standard. The sample recipe was written for this demo.</p>
+    <p>The ZIP follows the open Agentic Web specification and includes its official browser runtime (Apache-2.0). Recipe Flex, the format of the settings, is our proposal and not a standard. The sample recipe was written for this demo.</p>
+    <p>Open source, MIT licence. Use the kit in your own site. <a data-repo href="{{REPO_URL}}" hidden>Get the source code</a></p>
   </footer>
 </body>
 </html>

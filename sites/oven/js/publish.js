@@ -6,8 +6,8 @@
  * any other request.
  */
 
-import { RANGE, validateFlex, canItBend } from "../kit/flex.mjs";
-import { fromJsonLd, makeSite, networkName } from "../kit/site.mjs";
+import { LIMITS, RANGE, validateFlex, canItBend } from "../kit/flex.mjs";
+import { dishId, fromJsonLd, makeSite, networkName } from "../kit/site.mjs";
 import { zip } from "../kit/zip.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,8 @@ const HEAT = [[140, "#6d0f12"], [160, "#a3160f"], [180, "#d63a12"], [200, "#f582
 /** What each file in the ZIP is for, in plain words. The first match wins. */
 const FILE_NOTES = [
   [/^index\.html$/, "Your recipe page, with a box to ask it questions"],
-  [/^flex\.json$|^recipe-data\.js$/, "Your recipe, and the settings and limits from step 2"],
+  [/^recipe-data\.js$/, "Your recipe, and the settings and limits from step 2"],
+  [/^flex\.json$/, "All your settings in one table, for other sites to read"],
   [/^agent-manifest\.json$/, "Says that this site has an agent, and what it can do"],
   [/\.network\.json$/, "The agent itself, as browsers and other agents load it"],
   [/\.hocon$/, "The same agent in a form that is easier to read"],
@@ -40,7 +41,7 @@ const FILE_NOTES = [
 
 /**
  * The sample: the JSON-LD from the recipe page of Allium House, one of the demo sites,
- * and the settings that site declares in its flex.json. Both were written for this demo.
+ * and the settings that site declares. Both were written for this demo.
  */
 const SAMPLE_FLEX = {
   bends: [{ temp_c: 180, minutes: 45, rest_max_min: 40, note: "Start it on a hot tray and the base stays crisp." }],
@@ -122,17 +123,6 @@ const SAMPLE_JSON_LD = `{
     }
   ]
 }`;
-
-/**
- * Make a plain lower-case slug.
- *
- * @param {string} text Any text.
- * @returns {string} The slug, or an empty string.
- */
-function slug(text) {
-  return text.normalize("NFKD").replace(/[\u0300-\u036f'\u2019]/g, "").toLowerCase()
-    .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/ /g, "-");
-}
 
 /** Convert °F to the °C an oven chart gives: 350 is 180, 400 is 200. */
 export function toCelsius(f) {
@@ -255,6 +245,9 @@ class PublishPage {
     $("limit-text").addEventListener("input", () => { this.limit.text = $("limit-text").value.trim(); this.update(); });
     for (const id of ["ask-temp", "ask-rest"]) $(id).addEventListener("input", () => this.drawAnswer());
     $("origin").addEventListener("input", () => this.update());
+    $("publish-table").addEventListener("change", () => this.drawFiles());
+    // The build fills in the address of the source code. Without one there is nothing to link to.
+    for (const link of document.querySelectorAll("a[data-repo]")) link.hidden = !link.getAttribute("href").startsWith("https://");
     document.addEventListener("focusout", (event) => {
       const key = event.target.dataset?.key;
       if (key && event.target.value !== "") { this.touched.add(key); this.drawProblems(); }
@@ -314,6 +307,8 @@ class PublishPage {
     this.site = recipe.site;
     this.rows = [{ ...this.blankRow(), ...recipe.printed }, ...this.rows.slice(1)];
     this.touched.add("printed");
+    // Say at once when the page's own name is too long. An empty field can wait.
+    for (const key of ["name", "site"]) if (this[key]) this.touched.add(key);
     const parts = [this.count(recipe.ingredients, "ingredient"), this.count(recipe.steps, "step")].filter(Boolean);
     this.say("found", `Found ${this.name || "a recipe"}${parts.length ? `, with ${parts.join(" and ")}` : ""}. Check the numbers in step 2.`);
     this.drawAll();
@@ -343,7 +338,7 @@ class PublishPage {
     const address = this.address();
     return {
       flex_version: 1,
-      dish: slug(this.name),
+      dish: dishId(this.name),
       name: this.name,
       site: this.site,
       url: `${address.origin ?? EXAMPLE_ORIGIN}/`,
@@ -398,6 +393,11 @@ class PublishPage {
     return fits && value % 5 === 0 ? "" : `Give the ${label} in steps of 5 minutes, from ${low} to ${high}.`;
   }
 
+  /** "This name has 120 characters. Use 100 or fewer." */
+  tooLong(what, text, most) {
+    return `This ${what} has ${text.length} characters. Use ${most} or fewer.`;
+  }
+
   /**
    * Find every problem, field by field.
    *
@@ -405,8 +405,12 @@ class PublishPage {
    */
   problems() {
     const found = new Map();
-    if (!slug(this.name)) found.set("name", "Give the recipe a name.");
-    if (!slug(this.site)) found.set("site", "Give your site a name.");
+    if (!this.name) found.set("name", "Give the recipe a name.");
+    else if (!dishId(this.name)) found.set("name", "Use some letters from a to z in the name. The recipe's id is made from them.");
+    else if (this.name.length > LIMITS.name) found.set("name", this.tooLong("name", this.name, LIMITS.name));
+    if (!this.site) found.set("site", "Give your site a name.");
+    else if (!dishId(this.site)) found.set("site", "Use some letters from a to z in the name. Your agent's address is made from them.");
+    else if (this.site.length > LIMITS.site) found.set("site", this.tooLong("name", this.site, LIMITS.site));
     this.rows.forEach((row, index) => {
       if (index > 0 && !this.bends().includes(row)) return;
       for (const key of NUMBERS) {
@@ -511,7 +515,7 @@ class PublishPage {
         this.update();
         $("add-row").focus();
       });
-      const note = el("input", { type: "text", id: id("note"), value: row.note, maxLength: 140, autocomplete: "off", placeholder: "A tip for this setting, if there is one" });
+      const note = el("input", { type: "text", id: id("note"), value: row.note, maxLength: LIMITS.note, autocomplete: "off", placeholder: "A tip for this setting, if there is one" });
       note.setAttribute("aria-label", "Tip for this setting");
       note.addEventListener("input", () => { row.note = note.value.trim(); this.update(); });
       node.append(drop, el("div", { className: "field note" }, note));
@@ -652,15 +656,22 @@ class PublishPage {
     this.listFiles(this.expectedPaths().map((path) => path.replace(NETWORK_SLOT, network)));
   }
 
+  /** True when the author wants every setting public as one table. */
+  publishTable() {
+    return $("publish-table").checked;
+  }
+
   /** The files a ZIP will hold, asked of makeSite itself so this list cannot drift from it. */
   expectedPaths() {
-    if (!this.paths) {
+    const publishTable = this.publishTable();
+    this.paths ??= {};
+    if (!this.paths[publishTable]) {
       const printed = { temp_c: 200, minutes: 30, rest_max_min: 0 };
-      const flex = { dish: "dish", name: "Dish", printed, bends: [], limit: { min_temp_c: 200, max_temp_c: 200, text: "Example." } };
-      const site = makeSite({ recipe: { ingredients: [], steps: [], printed }, flex, network: NETWORK_SLOT, brand: "Site", origin: EXAMPLE_ORIGIN });
-      this.paths = [...site.keys(), "kit/flex.mjs", "runtime/"];
+      const flex = { flex_version: 1, dish: "dish", name: "Dish", printed, bends: [], limit: { min_temp_c: 200, max_temp_c: 200, text: "Example." } };
+      const site = makeSite({ recipe: { ingredients: [], steps: [], printed }, flex, network: NETWORK_SLOT, brand: "Site", origin: EXAMPLE_ORIGIN, publishTable });
+      this.paths[publishTable] = [...site.keys(), "kit/flex.mjs", "runtime/"];
     }
-    return this.paths;
+    return this.paths[publishTable];
   }
 
   /** Group the paths by what they are for. */
@@ -685,7 +696,7 @@ class PublishPage {
   async build(origin) {
     const flex = this.flex();
     const recipe = { ingredients: [], steps: [], ...this.recipe, name: this.name, site: this.site, printed: flex.printed };
-    const files = new Map(makeSite({ recipe, flex, network: this.network(), brand: this.site, origin }));
+    const files = new Map(makeSite({ recipe, flex, network: this.network(), brand: this.site, origin, publishTable: this.publishTable() }));
     const own = async (path) => {
       const response = await fetch(path);
       if (!response.ok) throw new Error(`${path} did not load (${response.status}).`);
@@ -720,7 +731,7 @@ class PublishPage {
       const files = await this.build(origin);
       const blob = new Blob([zip(files)], { type: "application/zip" });
       const url = URL.createObjectURL(blob);
-      const name = `${slug(this.site)}-agent-site.zip`;
+      const name = `${dishId(this.site)}-agent-site.zip`;
       const link = el("a", { href: url, download: name });
       document.body.append(link);
       link.click();

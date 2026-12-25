@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // The recipe kit on the command line. Run it with no arguments for help.
 
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { canItBend, validateFlex } from "./flex.mjs";
-import { fromJsonLd, makeSite, networkName } from "./site.mjs";
+import { dishId, fromJsonLd, makeSite, networkName } from "./site.mjs";
 import { zip } from "./zip.mjs";
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const RUNTIME = path.join(KIT, "../vendor/agentify-website/runtime");
+const VENDOR = path.join(KIT, "../vendor/agentify-website");
 
 const HELP = `Recipe kit: give a recipe page its own agent.
 
@@ -20,14 +21,16 @@ const HELP = `Recipe kit: give a recipe page its own agent.
       Check a flex.json file.
 
   node kit/cli.mjs ask flex.json 180 30
-      Ask the recipe: 180 C, then a 30 minute wait?
+      Ask the recipe: 180 C, then a wait of 30 minutes?
 
   node kit/cli.mjs make page.html flex.json --origin https://recipes.example.com --out my-site
       Write the finished site. Other options:
         --zip my-site.zip     write a ZIP file as well, or instead of --out
         --brand "Site name"   default: the site name in the page or in flex.json
         --network name        default: made from the site name
-        --theme theme.json    colours for the question form and the assistant`;
+        --theme theme.json    colours for the question form and the assistant
+        --publish-table       also publish all your settings as flex.json and on the page
+        --runtime DIR         the official browser runtime, if it is not in this project`;
 
 /** Split the arguments into plain values and --options. */
 function parse(argv) {
@@ -37,7 +40,11 @@ function parse(argv) {
     if (!argv[i].startsWith("--")) values.push(argv[i]);
     else {
       const name = argv[i].slice(2);
-      if (!["origin", "out", "zip", "brand", "network", "theme"].includes(name)) throw new Error(`Unknown option --${name}.`);
+      if (name === "publish-table") {
+        options.publishTable = true;
+        continue;
+      }
+      if (!["origin", "out", "zip", "brand", "network", "theme", "runtime"].includes(name)) throw new Error(`Unknown option --${name}.`);
       if (argv[i + 1] === undefined) throw new Error(`--${name} needs a value.`);
       options[name] = argv[i += 1];
     }
@@ -69,7 +76,7 @@ async function read(file) {
   if (!recipe.name) return 1;
   console.log(JSON.stringify({
     flex_version: 1,
-    dish: recipe.name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
+    dish: dishId(recipe.name),
     name: recipe.name,
     site: recipe.site,
     url: "",
@@ -79,11 +86,19 @@ async function read(file) {
   return 0;
 }
 
+/** Find the official browser runtime, or say in plain words how to give it. */
+function findRuntime(given) {
+  const folder = path.resolve(given ?? path.join(VENDOR, "runtime"));
+  if (existsSync(path.join(folder, "index.js"))) return folder;
+  throw new Error(`I could not find the official Agentic Web runtime in ${folder}. A site needs it to run its agent. Copy the folder vendor/agentify-website/runtime from the One Oven project, then say where it is with --runtime DIR.`);
+}
+
 /** Write the site as a folder, a ZIP file or both. */
 async function make([pageFile, flexFile], options) {
   if (!pageFile || !flexFile || !options.origin || !(options.out || options.zip)) {
     throw new Error("make needs a page, a flex.json, --origin, and --out or --zip.");
   }
+  const runtime = findRuntime(options.runtime);
   const text = await readFile(pageFile, "utf8");
   const recipe = fromJsonLd(text);
   if (!recipe.name) throw new Error(recipe.warnings.join(" "));
@@ -93,6 +108,7 @@ async function make([pageFile, flexFile], options) {
   const files = makeSite({
     recipe, flex, network, brand,
     origin: options.origin,
+    publishTable: options.publishTable === true,
     theme: options.theme ? await readJson(options.theme) : {},
     // A full page keeps its own look. A bare JSON-LD file gets a plain page.
     page: /<(?:html|body|main|article)\b/i.test(text) ? text : null,
@@ -100,10 +116,10 @@ async function make([pageFile, flexFile], options) {
   files.set("kit/flex.mjs", await readFile(path.join(KIT, "flex.mjs"), "utf8"));
   if (options.zip) {
     const all = new Map(files);
-    for (const entry of await readdir(RUNTIME, { recursive: true, withFileTypes: true })) {
+    for (const entry of await readdir(runtime, { recursive: true, withFileTypes: true })) {
       if (!entry.isFile()) continue;
       const full = path.join(entry.parentPath, entry.name);
-      all.set(`runtime/${path.relative(RUNTIME, full).split(path.sep).join("/")}`, new Uint8Array(await readFile(full)));
+      all.set(`runtime/${path.relative(runtime, full).split(path.sep).join("/")}`, new Uint8Array(await readFile(full)));
     }
     await writeFile(options.zip, zip(all));
     console.log(`Wrote ${options.zip} with ${all.size} files.`);
@@ -116,9 +132,10 @@ async function make([pageFile, flexFile], options) {
       await mkdir(path.dirname(full), { recursive: true });
       await writeFile(full, body);
     }
-    await cp(RUNTIME, path.join(options.out, "runtime"), { recursive: true });
-    console.log(`Wrote ${options.out}. Check it with the official tool:`);
-    console.log(`  node vendor/agentify-website/scripts/build_network.mjs ${path.join(options.out, `${network}.hocon`)} --manifest ${path.join(options.out, "agent-manifest.json")} --check`);
+    await cp(runtime, path.join(options.out, "runtime"), { recursive: true });
+    console.log(`Wrote ${options.out}.`);
+    const checker = path.join(VENDOR, "scripts/build_network.mjs");
+    if (existsSync(checker)) console.log(`Check it with the official tool:\n  node ${path.relative("", checker)} ${path.join(options.out, `${network}.hocon`)} --manifest ${path.join(options.out, "agent-manifest.json")} --check`);
   }
   console.log(`Network URL once it is online: ${new URL(options.origin).origin}/${network}`);
   return 0;

@@ -11,6 +11,7 @@
  * from printed recipes and from offers a recipe site really sent.
  */
 
+import { isOption } from './flex.mjs';
 import { solve } from './solve.mjs';
 
 /** The longest wait the page will imagine, in minutes. */
@@ -24,29 +25,25 @@ export const LONGEST_REST = 90;
  * @param {number} [input.change_min]
  * @param {{id:string, printed:object, askable:boolean}[]} input.items
  * @param {Record<string, object[]>} [input.known] offers received earlier, by dish
+ * @param {{id:string, question:object, answer:object|null}[]} [input.history] questions asked
+ *   earlier, with their answers, such as an earlier `transcript`. A question that is in here
+ *   with an answer is never asked again. One without an answer may be.
  * @param {(id:string, question:{temp_c:number, rest_min:number}) => Promise<object>} input.ask
  *   returns a Recipe Flex answer. If it throws, that dish counts as silent.
  * @param {(event:object) => unknown} [input.on_event] awaited, so a page can animate. Types:
  *   plan {plan, first}, question {id, question}, answer {id, question, answer},
  *   silent {id, question, reason}, done {plan, before, questions, transcript, offers}
  * @param {number} [input.max_questions]
+ * @param {AbortSignal} [input.signal] stops the questions. The plan then uses what is known.
  * @returns {Promise<{plan:object, before:object, transcript:object[], offers:Record<string, object[]>, questions:number}>}
  *   `before` uses printed recipes only. `placed_after` in the transcript is the number of
  *   dishes that fit after that answer. A silent dish has `answer: null` and a `reason`.
  */
 export async function negotiate({
-  serve, shelves, earliest, change_min = 10, items, known = {}, ask, on_event = () => {}, max_questions = 12,
+  serve, shelves, earliest, change_min = 10, items, known = {}, history = [], ask, on_event = () => {}, max_questions = 12, signal,
 }) {
   const oven = { serve, shelves, earliest, change_min };
-  const dishes = items.map((item) => ({
-    id: item.id,
-    printed: { ...bare(item.printed), printed: true },
-    offers: [],
-    open: item.askable === true,
-    asked: 0,
-    refusals: [], // what its answers ruled out, see learn()
-  }));
-  for (const dish of dishes) for (const offer of known[dish.id] ?? []) addOffer(dish, offer);
+  const dishes = remember({ items, known, history });
 
   const planNow = () => solve({ ...oven, items: dishes.map((dish) => ({ id: dish.id, options: [dish.printed, ...dish.offers] })) });
   const before = solve({ ...oven, items: dishes.map((dish) => ({ id: dish.id, options: [dish.printed] })) });
@@ -54,11 +51,12 @@ export async function negotiate({
   await on_event({ type: 'plan', plan, first: true });
 
   const transcript = [];
-  while (plan.left_out.length > 0 && transcript.length < max_questions) {
+  while (plan.left_out.length > 0 && transcript.length < max_questions && !signal?.aborted) {
     const next = nextQuestion({ oven, dishes, plan });
     if (!next) break;
     const { dish, question } = next;
     dish.asked += 1;
+    dish.settled.add(keyOf(question));
     await on_event({ type: 'question', id: dish.id, question });
 
     let answer = null;
@@ -92,6 +90,48 @@ export async function negotiate({
 }
 
 /**
+ * The next question worth asking, without asking it. Null means that no answer could fit
+ * another dish in: either everything fits, or what is known already rules the rest out.
+ *
+ * @param {object} input the same fields as negotiate(), without `ask`
+ * @returns {{id:string, question:{temp_c:number, rest_min:number}}|null}
+ */
+export function worthAsking({ serve, shelves, earliest, change_min = 10, items, known = {}, history = [] }) {
+  const oven = { serve, shelves, earliest, change_min };
+  const dishes = remember({ items, known, history });
+  const plan = solve({ ...oven, items: dishes.map((dish) => ({ id: dish.id, options: [dish.printed, ...dish.offers] })) });
+  const next = plan.left_out.length ? nextQuestion({ oven, dishes, plan }) : null;
+  return next && { id: next.dish.id, question: next.question };
+}
+
+/** Everything known about each dish: its printed recipe, its offers and its earlier answers. */
+function remember({ items, known, history }) {
+  const dishes = items.map((item) => ({
+    id: item.id,
+    printed: { ...bare(item.printed), printed: true },
+    offers: [],
+    open: item.askable === true,
+    asked: 0,
+    settled: new Set(), // questions already asked, so none is sent twice
+    refusals: [], // what its answers ruled out, see learn()
+  }));
+  // hasOwn, because a dish may be called "constructor".
+  for (const dish of dishes) if (Object.hasOwn(known, dish.id)) for (const offer of known[dish.id]) addOffer(dish, offer);
+  for (const { id, question, answer } of history) {
+    const dish = dishes.find((one) => one.id === id);
+    if (!dish || !question || !isOption(answer?.offer)) continue;
+    dish.asked += 1;
+    dish.settled.add(keyOf(question));
+    learn(dish, question, answer);
+  }
+  return dishes;
+}
+
+function keyOf({ temp_c, rest_min }) {
+  return `${temp_c}/${rest_min}`;
+}
+
+/**
  * One question the kindest possible plan depends on, or null when even that plan fits no
  * more dishes than the real one. The cook asked least so far goes first, and among those
  * the longest wait. Of the orders tried on random dinners, this was among the best at
@@ -115,8 +155,10 @@ function nextQuestion({ oven, dishes, plan }) {
   const [next] = dishes
     .map((dish) => ({ dish, placed: hopeful.placed.find((p) => p.id === dish.id) }))
     .filter(({ placed }) => placed && !placed.option.printed)
-    .sort((a, b) => a.dish.asked - b.dish.asked || b.placed.rest - a.placed.rest);
-  return next ? { dish: next.dish, question: { temp_c: next.placed.option.temp_c, rest_min: next.placed.rest } } : null;
+    .map(({ dish, placed }) => ({ dish, question: { temp_c: placed.option.temp_c, rest_min: placed.rest } }))
+    .filter(({ dish, question }) => !dish.settled.has(keyOf(question)))
+    .sort((a, b) => a.dish.asked - b.dish.asked || b.question.rest_min - a.question.rest_min);
+  return next ?? null;
 }
 
 /**
@@ -164,9 +206,13 @@ function hopefulMinutes(printed, temp_c) {
  * Each refusal reads: nothing within `within` degrees of `temp_c` waits `from` minutes.
  */
 function learn(dish, { temp_c, rest_min }, { answer, offer }) {
+  // "no" means the recipe has nothing but its printed option, whatever offer came with it.
+  if (answer === 'no') {
+    dish.open = false;
+    dish.offers = [];
+    return;
+  }
   addOffer(dish, offer);
-  // "no" means the recipe has nothing but its printed option.
-  if (answer === 'no') dish.open = false;
   const waits = offer.rest_max_min >= rest_min;
   if (answer === 'yes' && offer.temp_c === temp_c && waits) return;
   const distance = Math.abs(offer.temp_c - temp_c);
@@ -188,10 +234,4 @@ function addOffer(dish, offer) {
 
 function bare({ temp_c, minutes, rest_max_min }) {
   return { temp_c, minutes, rest_max_min };
-}
-
-function isOption(option) {
-  return Number.isInteger(option?.temp_c) && option.temp_c >= 100 && option.temp_c <= 260
-    && Number.isInteger(option.minutes) && option.minutes >= 5 && option.minutes <= 600
-    && Number.isInteger(option.rest_max_min) && option.rest_max_min >= 0 && option.rest_max_min <= 180;
 }

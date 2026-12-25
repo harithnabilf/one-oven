@@ -22,7 +22,7 @@ So the sites really do matter:
 
 - The Card Box publishes an ordinary recipe page with no agent. Its gratin cannot move, because there is nobody to ask.
 - Say no to a site in the permission sheet and its dish stays fixed too.
-- An answer can be a counter-offer. The carrots are asked to bake at 180 and wait 40 minutes. They answer: "Not with a 40 minute wait. I can do 180 for 55 minutes, and I can wait 20."
+- An answer can be a counter-offer. The carrots are asked to bake at 180 and wait 40 minutes. They answer: "I cannot wait 40 minutes. I can do 180 for 55 minutes, and I can wait 20."
 - The planner never works out a temperature or a time itself. It only places settings a recipe site declared.
 
 ## How it works
@@ -30,7 +30,7 @@ So the sites really do matter:
 ```text
 visitor's browser, on the One Oven origin
   board + exact solver (kit/solve.mjs) + question chooser (kit/ask.mjs)
-  one_oven network:  host -> timekeeper, go_between     (official runtime, visitor's own key)
+  one_oven network:  host -> timekeeper     (official runtime, visitor's own key)
         |  after the visitor allows each site
         v
   crust-and-crumb   allium-house   rootbound   warm-spoon      card-box
@@ -39,14 +39,18 @@ visitor's browser, on the One Oven origin
 ```
 
 1. The board starts from the printed recipes and shows the clash.
-2. `negotiate()` works out which single question could improve the plan most, asks that one site `can_it_bend {"temp_c":180,"rest_min":40}`, adds the answer and plans again. It stops when everything fits or no answer could help.
+2. `negotiate()` makes a hopeful plan, picks one question that plan depends on, asks that one site `can_it_bend {"temp_c":180,"rest_min":40}`, adds the answer and plans again. It stops when everything fits or no answer could help. This part is plain code on both sides. No AI is used, and the page says so.
 3. The recipe site answers from its own origin, through the action bridge of the official runtime. It gets a temperature and a wait. It does not get the dinner time, the other dishes or the visitor's key.
 4. `solve()` is an exact branch and bound search: most dishes ready first, then fewest changes, then the shortest waits.
 5. You get a plan to print or add to a calendar, with what each dish gave up and which site said so.
 
-**With a key** (Otari by default, or any provider that allows browser calls), three agents run in the page on the official runtime. `host` talks to you, `timekeeper` makes the plan, and `go_between` asks a recipe site one thing, including open questions such as swaps that the site's own agent network answers. The agents use the same functions as the buttons, so a model can choose what to ask but cannot invent a time.
+**With a key** (Otari by default, or any provider that allows browser calls), two agents run in the page on the official runtime. `host` talks to you and changes the dinner. `timekeeper` asks about temperatures and waits and makes the plan. For an open question, such as a swap, `host` asks the recipe site's own agent network, which then runs in your browser too, after a permission card. The agents use the same functions as the buttons, so a model can choose what to ask, but it cannot put an invented time on the board.
 
 **Other sites can call One Oven.** Its bridge shares one read, `plan_oven`: send dishes with their settings, get a plan back.
+
+## Why ask, and not just read a file?
+
+If a site publishes its whole table of settings, reading the table is better, and our own evaluation says so. Asking is for the other cases: a site that keeps its table to itself, a site that answers from a server because the answer changes, and open questions such as "can I swap the cheese?", which the site's own agent answers. Sites made with our kit do not publish the table unless the author switches that on.
 
 ## Give your recipe an agent
 
@@ -60,17 +64,27 @@ Built against [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-la
 
 - `npm run conformance` runs the organisers' own checker on all five agent sites. Last run: five PASS, on local http, with the checker's scripted model. Full output in [docs/conformance.md](docs/conformance.md).
 - `npm test` runs our own tests, including one for each item in section 6 of the spec, using the real runtime.
-- [docs/real-model.md](docs/real-model.md) records runs with a real open-weight model.
+- The chat has **not** been shown to work well with a real model yet. A small open model on a shared CPU got one of three messages right, on an earlier version. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
 
 ## Does asking work?
 
 On 400 random dinners, most of them built from synthetic recipes, asking raised the dishes ready on time from 34.4% to 55.6%. The best possible with every setting known was 55.8%. It used 6.5 questions per dinner. Everything fitted in only 12 of the 400, and even the best possible plan manages only 12. The sample dinner on the front page was chosen because it works out. Method, losses and commands: [docs/evaluation.md](docs/evaluation.md).
 
+## Known limits
+
+- The official runtime shows a dialog only for actions marked irreversible. Section 3.1 of the spec asks for a review before every write, so this page adds its own short preview when an agent changes the dinner.
+- If a recipe site redirects its bridge page to another address, a browser follows it inside the hidden frame. The page then refuses to talk to it, so no question is sent, but that second address is contacted. The manifest request refuses redirects.
+- The planner handles one recipe per site and one oven with one temperature at a time.
+
 ## What is not real
 
 - The five recipe sites and their recipes were written for this demo. Nobody has tested the recipes or their settings in a kitchen.
 - One Oven gives no food safety or allergen advice, and it does not control an oven.
-- A static site's `flex.json` is public, so a determined visitor can read every setting at once. A publisher who minds would answer from a server.
+- A static site has no secrets. Each recipe site carries its settings in `recipe-data.js`, so a determined visitor can read them all. An author who minds would answer the same two questions from a server.
+
+## Put it online
+
+`npm run deploy -- SUBDOMAIN` builds for `workers.dev` addresses and deploys six Cloudflare Workers with static files only. The steps are in [STATUS.md](STATUS.md). Each recipe site needs its own origin, so one GitHub Pages site is not enough.
 
 ## Files
 
@@ -79,7 +93,8 @@ On 400 random dinners, most of them built from synthetic recipes, asking raised 
 | `sites/oven/` | The board, the publisher page, the agent network and its site actions |
 | `blogs/` | The five sample recipe pages and their settings |
 | `kit/` | Recipe Flex, solver, question chooser, site maker, command line |
-| `scripts/` | Build, serve, conformance, evaluation |
+| `examples/` | The same planner on a shared pottery kiln |
+| `scripts/` | Build, serve, deploy, conformance, evaluation |
 | `tests/` | `npm test` |
 | `vendor/agentify-website/` | The official runtime, scripts and templates (Apache-2.0) |
 

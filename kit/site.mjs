@@ -7,6 +7,7 @@
 // The caller adds two things to the files: the official runtime at runtime/ and
 // kit/flex.mjs at kit/flex.mjs.
 
+import { LIMITS, validateFlex } from "./flex.mjs";
 import {
   ACTION_BRIDGE_HTML, AGENT_CSS, ASK_RECIPE_JS, BRIDGE_ACTIONS_JS, RECIPE_ACTIONS_JS, SITE_ACTIONS_JS, SITE_JS,
 } from "./templates.mjs";
@@ -232,10 +233,26 @@ function cssValue(value, fallback) {
   return typeof value === "string" && /^[-#(),.%\w\s"']{1,120}$/.test(value) ? value : fallback;
 }
 
-/** Turn a site name into a network name: "Allium House" -> "allium_house_kitchen". */
+/** Split a name into plain small-letter words. Accents and apostrophes are dropped. */
+function plainWords(name) {
+  return String(name).normalize("NFKD").replace(/[\p{M}'\u2018\u2019\u02bc]/gu, "").toLowerCase()
+    .replace(/&/g, " and ").split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/**
+ * Turn a recipe name into a dish id: "Onion & cheese tart" -> "onion-and-cheese-tart".
+ * An id over the limit loses whole words from its end. No letters or digits gives "".
+ */
+export function dishId(name) {
+  const words = plainWords(name);
+  while (words.length > 1 && words.join("-").length > LIMITS.dish) words.pop();
+  return words.join("-").slice(0, LIMITS.dish);
+}
+
+/** Turn a site name into a network name: "Pat's Plum & Pie" -> "pats_plum_and_pie_kitchen". */
 export function networkName(brand) {
-  const base = String(brand).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "_").replace(/^[_\d]+|_+$/g, "");
-  return `${(base || "my_recipe").slice(0, 40)}_kitchen`;
+  const base = plainWords(brand).join("_").replace(/^[_\d]+/, "");
+  return `${(base || "my_recipe").slice(0, 40).replace(/_+$/, "")}_kitchen`;
 }
 
 const FRONT = "recipe_author";
@@ -354,10 +371,22 @@ function manifestData({ network, brand, data, theme }) {
   };
 }
 
-/** The no-key form, with a table of the settings the recipe declares. */
-function askSection(flex) {
+/** The table of every setting the recipe declares, for an author who publishes it. */
+function settingsTable(flex) {
+  const row = (option, printed) => `        <tr><th scope="row">${option.temp_c} °C</th><td>${option.minutes} min</td><td>up to ${option.rest_max_min} min</td><td>${printed ? "As printed" : `<button type="button" data-ask-temp="${option.temp_c}" data-ask-rest="${option.rest_max_min}" aria-label="Ask about ${option.temp_c} °C with a wait of ${option.rest_max_min} minutes">Ask</button>`}</td></tr>`;
+  return `
+  <table class="ask-recipe-settings">
+    <caption>Settings this recipe allows</caption>
+    <thead><tr><th scope="col">Oven</th><th scope="col">Time</th><th scope="col">Wait</th><td></td></tr></thead>
+    <tbody>
+${[row(flex.printed, true), ...(flex.bends ?? []).map((bend) => row(bend, false))].join("\n")}
+    </tbody>
+  </table>`;
+}
+
+/** The no-key form. */
+function askSection(flex, publishTable) {
   const first = flex.bends?.[0] ?? flex.printed;
-  const row = (option, printed) => `        <tr><th scope="row">${option.temp_c} °C</th><td>${option.minutes} min</td><td>up to ${option.rest_max_min} min</td><td>${printed ? "As printed" : `<button type="button" data-ask-temp="${option.temp_c}" data-ask-rest="${option.rest_max_min}" aria-label="Ask about ${option.temp_c} °C with a ${option.rest_max_min} minute wait">Ask</button>`}</td></tr>`;
   return `<section id="ask-recipe" class="ask-recipe" aria-labelledby="ask-recipe-title">
   <h2 id="ask-recipe-title">Ask this recipe</h2>
   <p>Is the oven already set for something else? Give its temperature and how long this dish has to wait before dinner. The recipe answers from the settings its author wrote down.</p>
@@ -366,15 +395,8 @@ function askSection(flex) {
     <label for="ask-rest">Wait, minutes <input id="ask-rest" name="rest_min" type="number" inputmode="numeric" min="0" max="180" step="5" value="${first.rest_max_min}"></label>
     <button type="submit">Can it bend?</button>
   </form>
-  <output id="ask-recipe-answer" for="ask-temp ask-rest" aria-live="polite"></output>
-  <table class="ask-recipe-settings">
-    <caption>Settings this recipe allows</caption>
-    <thead><tr><th scope="col">Oven</th><th scope="col">Time</th><th scope="col">Wait</th><td></td></tr></thead>
-    <tbody>
-${[row(flex.printed, true), ...(flex.bends ?? []).map((bend) => row(bend, false))].join("\n")}
-    </tbody>
-  </table>
-  <p class="ask-recipe-note">No key and no sign-in. Nothing you type here leaves this page. <noscript>This form needs JavaScript. The table above has the same settings.</noscript></p>
+  <output id="ask-recipe-answer" for="ask-temp ask-rest" aria-live="polite"></output>${publishTable ? settingsTable(flex) : ""}
+  <p class="ask-recipe-note">No key and no sign-in. Nothing you type here leaves this page. <noscript>This form needs JavaScript. ${publishTable ? "The table above has the same settings." : "Without it, use the printed setting."}</noscript></p>
 </section>`;
 }
 
@@ -400,10 +422,9 @@ function assistantSection(brand) {
 }
 
 /** The tags that connect the page to its agent files. */
-const HEAD_TAGS = `<link rel="stylesheet" href="recipe-agent.css">
+const headTags = (publishTable) => `<link rel="stylesheet" href="recipe-agent.css">
 <link rel="alternate" type="application/json" title="Agent manifest" href="agent-manifest.json">
-<link rel="alternate" type="application/json" title="Recipe Flex" href="flex.json">
-<script type="module" src="ask-recipe.js"></script>
+${publishTable ? '<link rel="alternate" type="application/json" title="Recipe Flex" href="flex.json">\n' : ""}<script type="module" src="ask-recipe.js"></script>
 <script type="module" src="site.js"></script>`;
 
 /**
@@ -412,8 +433,8 @@ const HEAD_TAGS = `<link rel="stylesheet" href="recipe-agent.css">
  * The parts go where the page has <!-- recipe-agent -->, or else at the end of its
  * <main>, <article> or <body>.
  */
-function agentifyPage(page, sections) {
-  let out = /<\/head\s*>/i.test(page) ? page.replace(/<\/head\s*>/i, () => `${HEAD_TAGS}\n</head>`) : `${HEAD_TAGS}\n${page}`;
+function agentifyPage(page, tags, sections) {
+  let out = /<\/head\s*>/i.test(page) ? page.replace(/<\/head\s*>/i, () => `${tags}\n</head>`) : `${tags}\n${page}`;
   if (out.includes("<!-- recipe-agent -->")) return out.replace("<!-- recipe-agent -->", () => sections);
   for (const tag of ["main", "article", "body"]) {
     const at = out.toLowerCase().lastIndexOf(`</${tag}>`);
@@ -475,13 +496,15 @@ ${recipe.notes?.length ? `    <h2>Notes</h2>\n    ${list(recipe.notes, "ul")}\n`
 }
 
 /** The headers a static host must send, for Cloudflare, Netlify and compatible hosts. */
-function headersFile(network) {
-  const open = ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json", "/flex.json"];
+function headersFile(network, publishTable) {
+  const open = ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"];
+  if (publishTable) open.push("/flex.json");
   // The page may load scripts from its own site only. The bridge stays open to framing.
   const policy = "  Content-Security-Policy: script-src 'self' blob:; object-src 'none'; base-uri 'none'";
   return `${[
     "/", policy, "/index.html", policy,
     ...open.flatMap((file) => [file, "  Access-Control-Allow-Origin: *"]),
+    `/${network}.hocon`, "  Access-Control-Allow-Origin: *", "  Content-Type: text/plain; charset=utf-8",
     "/runtime/sandbox-worker.js",
     "  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'",
   ].join("\n")}\n`;
@@ -495,10 +518,14 @@ function headersFile(network) {
  * will live at. theme: colours (primary, paper, panel, ink, muted, border, radius, font).
  * page: the author's own page HTML. With it, the author's page is kept and the agent
  * parts are added. Without it, a plain page is written.
+ * publishTable: false by default, so the site answers questions but does not publish the
+ * list of its settings. With true, the page shows that list and flex.json is written for
+ * other sites to read. This is a courtesy and not a secret: a static site needs the
+ * settings to answer, so they are in recipe-data.js either way.
  *
  * Returns a Map from path to text. The caller adds runtime/ and kit/flex.mjs.
  */
-export function makeSite({ recipe, flex, network, brand, origin, theme = {}, page = null }) {
+export function makeSite({ recipe, flex, network, brand, origin, theme = {}, page = null, publishTable = false }) {
   if (!/^[a-z][a-z0-9_]{0,59}$/.test(network || "")) {
     throw new Error("The network name needs small letters, digits and underscores, and must start with a letter.");
   }
@@ -507,6 +534,9 @@ export function makeSite({ recipe, flex, network, brand, origin, theme = {}, pag
   const colours = { ...theme };
   for (const [key, fallback] of Object.entries(DEFAULT_THEME)) colours[key] = cssValue(theme[key], fallback);
   const record = { ...flex, site: brand, url: home };
+  // The board refuses a record that breaks the format, so never write a site from one.
+  const { ok, errors } = validateFlex(record);
+  if (!ok) throw new Error(`This recipe's settings cannot be published yet. ${errors.join(" ")}`);
   const data = networkData({ flex: record, brand });
   const manifest = manifestData({ network, brand, data, theme: colours });
   // build_network.mjs lists each website action as a toolbox agent in the JSON it writes.
@@ -514,15 +544,15 @@ export function makeSite({ recipe, flex, network, brand, origin, theme = {}, pag
   const facts = { makes: recipe.makes ?? "", tools: recipe.tools ?? [], ingredients: recipe.ingredients, steps: recipe.steps, notes: recipe.notes ?? [], flex: record };
   const greeting = `I answer for this recipe, ${record.name}. Ask what is in it, what you can swap, or whether it can bake at another temperature and wait for you.`;
   const variables = Object.keys(DEFAULT_THEME).map((key) => `  --ra-${key}: ${colours[key]};`).join("\n");
-  const sections = `${askSection(record)}\n\n${assistantSection(brand)}`;
+  const sections = `${askSection(record, publishTable)}\n\n${assistantSection(brand)}`;
   const mcp = json(manifest.agent_mcp);
   return new Map([
-    ["index.html", agentifyPage(page ?? defaultPage({ recipe, flex: record, brand, theme: colours }), sections)],
+    ["index.html", agentifyPage(page ?? defaultPage({ recipe, flex: record, brand, theme: colours }), headTags(publishTable), sections)],
     ["recipe-agent.css", AGENT_CSS.replace("{{VARS}}", () => variables)],
     ["ask-recipe.js", ASK_RECIPE_JS],
     ["recipe-actions.js", RECIPE_ACTIONS_JS],
-    ["recipe-data.js", `// Written by kit/site.mjs from the recipe page and flex.json.\nexport const RECIPE = ${JSON.stringify(facts, null, 2)};\n`],
-    ["flex.json", json(record)],
+    ["recipe-data.js", `// Written by kit/site.mjs from the recipe page and its settings.\nexport const RECIPE = ${JSON.stringify(facts, null, 2)};\n`],
+    ...(publishTable ? [["flex.json", json(record)]] : []),
     ["site-actions.js", SITE_ACTIONS_JS],
     ["site.js", SITE_JS.replace("{{GREETING}}", () => JSON.stringify(greeting))],
     ["agent-manifest.json", json(manifest)],
@@ -535,6 +565,6 @@ export function makeSite({ recipe, flex, network, brand, origin, theme = {}, pag
     ["bridge/action-bridge.html", ACTION_BRIDGE_HTML],
     ["bridge/agent-manifest.json", json({ networks: [{ name: network }], actions: { version: 1, module: "./bridge-actions.js" } })],
     ["bridge/bridge-actions.js", BRIDGE_ACTIONS_JS],
-    ["_headers", headersFile(network)],
+    ["_headers", headersFile(network, publishTable)],
   ]);
 }

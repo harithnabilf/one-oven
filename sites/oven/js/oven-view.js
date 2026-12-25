@@ -1,7 +1,7 @@
 // Draws the oven glass, the heat ribbon and the dial from board state.
 // Position lives in four custom properties so CSS can turn the glass on its
 // side on a phone: --a start and --b length along time, --c and --d across shelves.
-import { fromClock } from "./board.js";
+import { degrees, fromClock } from "./board.js";
 
 const STOPS = [[140, 0x6d0f12], [160, 0xa3160f], [180, 0xd63a12], [200, 0xf58220], [220, 0xffcb3d], [240, 0xfff0b3], [260, 0xfffbe6]];
 const rgb = hex => [hex >> 16, (hex >> 8) & 255, hex & 255];
@@ -16,8 +16,23 @@ export function heat(temp) {
   return { color: `rgb(${mix.join(" ")})`, ink: light(mix) > 0.2 ? "#14201b" : "#ffffff" };
 }
 
-/** 1140 -> "7:00". Dinner is in the evening, so no am or pm. */
-export const face = minutes => `${((Math.floor(minutes / 60) + 11) % 12) + 1}:${String(minutes % 60).padStart(2, "0")}`;
+/** The number degrees() shows for a temperature, without its unit. */
+export const shownTemp = (temp_c, unit) => Number.parseInt(degrees(temp_c, unit), 10);
+
+/** ([180, 200, 220], "C") -> "180, 200 or 220 °C". */
+export const spread = (temps, unit, joint = " or ") => {
+  const last = degrees(temps.at(-1), unit);
+  return temps.length < 2 ? last : `${temps.slice(0, -1).map(temp => shownTemp(temp, unit)).join(", ")}${joint}${last}`;
+};
+
+/** A setting in plain words, made from its numbers: "180 °C for 55 min. Can wait 20." */
+export const terms = (option, unit) => `${degrees(option.temp_c, unit)} for ${option.minutes} min. ${option.rest_max_min ? `Can wait ${option.rest_max_min}.` : "Cannot wait."}`;
+
+/** 1140 -> "7:00". Dinner is in the evening, so no am or pm. A time before midnight is negative. */
+export const face = minutes => {
+  const time = ((minutes % 1440) + 1440) % 1440;
+  return `${((Math.floor(time / 60) + 11) % 12) + 1}:${String(time % 60).padStart(2, "0")}`;
+};
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -25,16 +40,24 @@ const el = (tag, className, text) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
+/** Text that another site wrote, kept from running into the words around it. */
+export const theirs = text => el("bdi", "", text);
 const put = (node, props) => { for (const [name, value] of Object.entries(props)) node.style.setProperty(`--${name}`, value); };
 
-/** Where every dish sits: planned dishes on their shelf, the rest piled on top at their printed time. */
+/** The plan is finished: a recipe site was asked and nothing is on its way. */
+export const isSettled = state => Boolean(state.plan) && !state.busy;
+
+/**
+ * Where every dish sits: planned dishes on their shelf. Until the plan is finished the rest
+ * are piled on top at their printed time. After that they are out of the oven.
+ */
 export function arrange(state) {
   const plan = state.plan || state.before;
   const { shelves } = state;
   const placed = plan.placed.map(entry => ({ ...entry, fits: true, lane: 0 }));
   const pile = Array.from({ length: shelves }, () => 0);
   const base = Array.from({ length: shelves }, (_, i) => (placed.some(entry => entry.shelf === i) ? 1 : 0));
-  const jammed = plan.left_out.map(id => {
+  const jammed = (isSettled(state) ? [] : plan.left_out).map(id => {
     const entry = state.jam.find(item => item.id === id);
     let shelf = 0;
     for (let i = 1; i < shelves; i += 1) if (base[i] + pile[i] < base[shelf] + pile[shelf]) shelf = i;
@@ -52,9 +75,11 @@ export class OvenView {
   constructor(root) {
     this.root = root;
     const get = id => root.getElementById(id);
-    Object.assign(this, { plot: get("plot"), ticks: get("ticks"), rails: get("rails"), dishes: get("dishes"), ribbon: get("ribbon"), dinner: get("dinner"), dinnerTime: get("dinner-time"), dial: get("dial"), dialName: get("dial-name") });
+    Object.assign(this, { plot: get("plot"), ticks: get("ticks"), rails: get("rails"), dishes: get("dishes"), ribbon: get("ribbon"), out: get("out"), outList: get("out-list"), dinner: get("dinner"), dinnerTime: get("dinner-time"), dial: get("dial"), dialName: get("dial-name") });
     this.nodes = new Map();
+    this.unit = "C"; // "C" or "F", for display only
     this.asking = null; // {id, question} while one recipe is being asked
+    this.replies = new Map(); // dish id -> its site's own words, while the cooks answer
     this.frozen = null; // time window held still while the dinner line is dragged
     this.#dialFace();
   }
@@ -80,6 +105,7 @@ export class OvenView {
     this.#ticks(win, at);
     this.#rails(state.shelves);
     this.#dishes(state, layout, at);
+    this.#leftOut(state);
     this.#ribbon(state, layout, at);
     this.#dialShow(state, layout);
   }
@@ -122,23 +148,25 @@ export class OvenView {
       const { color, ink } = heat(entry.option.temp_c);
       put(node, { a: at(entry.start), b: at(entry.end) - at(entry.start), c: entry.c, d: entry.d, heat: color, on: ink, tilt: entry.fits ? "0deg" : `${[0.9, -0.8, 0.6, -0.5][entry.lane % 4]}deg` });
       const asking = this.asking?.id === entry.id ? this.asking.question : null;
-      const said = spoken(state, entry);
       node.classList.toggle("is-jammed", !entry.fits);
       node.classList.toggle("is-asking", Boolean(asking));
-      node.classList.toggle("is-silent", dish.status === "silent");
-      node.parts.meta.replaceChildren(el("b", "", `${entry.option.temp_c}°`), ` ${entry.option.minutes} min`);
+      node.parts.meta.replaceChildren(el("b", "", `${shownTemp(entry.option.temp_c, this.unit)}°`), ` ${entry.option.minutes} min`);
       const wait = fromClock(state.serve) - entry.end;
-      if (entry.fits && wait > 0) node.parts.meta.append(el("span", "dish-wait", `out ${face(entry.end)}, waits ${wait}`));
-      const speech = asking ? `Can you do ${asking.temp_c}°${asking.rest_min ? ` and wait ${asking.rest_min} min` : ""}?`
-        : said ? said.answer.says
-        : dish.status === "silent" ? "No reply. Staying as printed."
-        : !dish.askable && state.plan ? (entry.fits ? "No agent. Cooked as printed." : "No agent to ask.") : "";
+      if (entry.fits && wait > 0) node.parts.meta.append(el("span", "sr", ","), " ", el("span", "dish-wait", `out ${face(entry.end)}, waits ${wait}`));
+      node.parts.place.textContent = entry.fits ? `Shelf ${entry.shelf + 1}, ${face(entry.start)} to ${face(entry.end)}.` : "Does not fit yet.";
+      const reply = this.replies.get(entry.id);
+      const [line, note] = asking ? [`Can you do ${degrees(asking.temp_c, this.unit)}${asking.rest_min ? ` and wait ${asking.rest_min} min` : ""}?`]
+        : reply ? splitNote(reply)
+        : isSettled(state) ? inUse(dish, entry, this.unit) : [""];
+      const speech = `${line}|${note || ""}|${this.unit}`;
       if (node.said !== speech) {
         node.said = speech;
-        const [answer, note] = splitNote(speech);
-        node.parts.says.replaceChildren(el("span", "", answer));
-        if (note) node.parts.says.firstChild.append(el("span", "dish-note", ` ${note}`));
-        node.parts.says.classList.toggle("is-empty", !speech);
+        const words = el("span");
+        if (reply && !asking) words.append(theirs(line), this.unit === "F" ? " (°C)" : ""); // its words stay as sent
+        else words.append(line);
+        if (note) { const more = el("span", "dish-note", " "); more.append(theirs(note)); words.append(more); }
+        node.parts.says.replaceChildren(words);
+        node.parts.says.classList.toggle("is-empty", !line);
       }
       if (fresh) this.dishes.append(node);
     }
@@ -148,12 +176,27 @@ export class OvenView {
   #make(dish) {
     const node = el("article", "dish");
     node.dataset.dish = dish.id;
-    node.parts = { name: el("h3", "dish-name", dish.name), meta: el("p", "dish-meta"), says: el("p", "dish-says is-empty") };
+    node.parts = { name: el("h3", "dish-name"), meta: el("p", "dish-meta"), place: el("p", "sr"), says: el("p", "dish-says is-empty") };
+    node.parts.name.append(theirs(dish.name));
     const inner = el("div", "dish-in");
-    inner.append(node.parts.name, node.parts.meta, node.parts.says);
+    inner.append(node.parts.name, node.parts.meta, node.parts.place, node.parts.says);
     node.append(inner);
     this.nodes.set(dish.id, node);
     return node;
+  }
+
+  /** Dishes the finished plan has no room for wait above the top shelf, out of the oven. */
+  #leftOut(state) {
+    const ids = isSettled(state) ? state.plan.left_out : [];
+    this.out.hidden = !ids.length;
+    this.outList.replaceChildren(...ids.map(id => {
+      const { name, printed } = state.dishes.find(dish => dish.id === id);
+      const node = el("li");
+      node.dataset.dish = id;
+      node.append(theirs(name));
+      put(node, { heat: heat(printed.temp_c).color });
+      return node;
+    }));
   }
 
   /** Shake the dishes that do not fit, once. */
@@ -170,7 +213,7 @@ export class OvenView {
   #ribbon(state, layout, at) {
     const plan = state.plan || state.before;
     let parts;
-    if (!plan.left_out.length) {
+    if (!plan.left_out.length || isSettled(state)) {
       parts = plan.temps.map(({ from, to, temp_c }) => ({ from, to, temps: [temp_c] }));
     } else {
       const edges = [...new Set(layout.flatMap(entry => [entry.start, entry.end]))].sort((a, b) => a - b);
@@ -188,7 +231,7 @@ export class OvenView {
       const width = 10;
       const stripes = temps.map((temp, i) => `${heat(temp).color} ${i * width}px ${(i + 1) * width}px`).join(", ");
       put(node, { a: at(from), b: at(to) - at(from), fill: temps.length > 1 ? `repeating-linear-gradient(115deg, ${stripes})` : heat(temps[0]).color, on: heat(temps[0]).ink });
-      const label = temps.length > 1 ? `${temps.join(" or ")}°?` : `${temps[0]}°`;
+      const label = `${spread(temps, this.unit)}${temps.length > 1 ? "?" : ""}`;
       node.append(el("b", "", label));
       return node;
     }));
@@ -223,12 +266,13 @@ export class OvenView {
 
   #dialShow(state, layout) {
     const plan = state.plan || state.before;
-    const jammed = plan.left_out.length > 0;
+    const jammed = plan.left_out.length > 0 && !isSettled(state);
     this.plot.classList.toggle("is-ready", !jammed && plan.placed.length > 0);
     put(this.plot, { glow: heat(plan.temps.at(-1)?.temp_c ?? 180).color });
     const temps = jammed ? [...new Set(layout.map(entry => entry.option.temp_c))].sort((a, b) => a - b) : [...new Set(plan.temps.map(part => part.temp_c))];
     for (const [temp, node] of this.numerals) {
       node.classList.toggle("is-on", temps.includes(temp));
+      node.textContent = shownTemp(temp, this.unit);
     }
     while (this.hands.childElementCount > Math.max(1, temps.length)) this.hands.lastChild.remove();
     while (this.hands.childElementCount < temps.length) this.hands.append(this.svg("line", { x1: 0, y1: -30, x2: 0, y2: -60, class: "dial-hand" }));
@@ -236,7 +280,9 @@ export class OvenView {
       hand.style.transform = `rotate(${((temps[i] ?? 200) - 200) * 2.6}deg)`;
       hand.style.stroke = heat(temps[i] ?? 200).color;
     });
-    const words = !temps.length ? "Oven off" : jammed ? (temps.length > 1 ? `${temps.length} settings wanted` : `${temps[0]}°`) : temps.length > 1 ? temps.map(temp => `${temp}°`).join(", then ") : `${temps[0]}° all the way`;
+    const words = !temps.length ? `Oven off, °${this.unit}`
+      : jammed ? (temps.length > 3 ? `${temps.length} settings wanted, °${this.unit}` : `${spread(temps, this.unit)}${temps.length > 1 ? "?" : ""}`)
+      : temps.length > 1 ? spread(temps, this.unit, ", then ") : `${degrees(temps[0], this.unit)} all the way`;
     this.dialName.textContent = words;
     this.dial.setAttribute("aria-label", `Oven temperature: ${words}`);
   }
@@ -250,8 +296,8 @@ export function splitNote(text) {
   return [lines.slice(0, cut).join("").trim(), lines.slice(cut).join("").trim()];
 }
 
-/** The recipe's own line for the option in the plan, or its latest line. */
-export function spoken(state, entry) {
-  const lines = state.transcript.filter(line => line.id === entry.id);
-  return lines.findLast(line => line.answer.offer.temp_c === entry.option.temp_c && line.answer.offer.minutes === entry.option.minutes) || lines.at(-1);
+/** [what is true of the setting in use, the site's own note on it]. */
+export function inUse(dish, { option, note }, unit) {
+  if (option.printed) return [dish.askable ? "As printed." : "As printed. No agent to ask.", ""];
+  return [terms(option, unit), note || ""];
 }

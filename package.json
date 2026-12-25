@@ -2,7 +2,7 @@
   "name": "one-oven",
   "version": "1.0.0",
   "private": true,
-  "description": "Five recipe sites, one oven. Each recipe's own agent says how far its dish can bend, and the page fits them all in before dinner.",
+  "description": "Five recipe sites, one oven. Each recipe's own site says how far its dish can bend, and the page fits them all in before dinner.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -12,6 +12,7 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
+    "e2e": "node tests/e2e.mjs",
     "evaluate": "node scripts/evaluate.mjs",
     "conformance": "node scripts/conformance.mjs",
     "deploy": "node scripts/deploy.mjs"

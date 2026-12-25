@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canItBend, printedOf, validateFlex } from '../kit/flex.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { LIMITS, canItBend, isOption, printedOf, validateFlex } from '../kit/flex.mjs';
 import { jam, solve } from '../kit/solve.mjs';
 import { negotiate } from '../kit/ask.mjs';
 import { SAMPLES, evaluate, random, syntheticFlex } from '../scripts/evaluate.mjs';
@@ -111,17 +113,41 @@ test('validateFlex names each problem', () => {
   for (const junk of [null, [], 'x', 3]) assert.equal(validateFlex(junk).ok, false);
 });
 
+test('one set of limits covers settings and texts', () => {
+  const good = { temp_c: 180, minutes: 45, rest_max_min: 40 };
+  assert.equal(isOption(good), true);
+  for (const [key, bad] of [['temp_c', 95], ['temp_c', 300], ['temp_c', '180'], ['minutes', 3], ['minutes', 47], ['minutes', 605], ['rest_max_min', -1], ['rest_max_min', 200]]) {
+    assert.equal(isOption({ ...good, [key]: bad }), false, `${key} ${bad}`);
+  }
+  for (const junk of [null, undefined, [], 'x']) assert.equal(isOption(junk), false);
+  const { askable, ...record } = structuredClone(tart);
+  const at = (over) => ({
+    ...record, dish: 'a'.repeat(LIMITS.dish + over), name: 'n'.repeat(LIMITS.name + over), site: 's'.repeat(LIMITS.site + over),
+    bends: [{ ...good, temp_c: 185, minutes: 600, rest_max_min: 175, note: 'x'.repeat(LIMITS.note + over) }], limit: { ...record.limit, text: 't'.repeat(LIMITS.note + over) },
+  });
+  assert.deepEqual(validateFlex(at(0)), { ok: true, errors: [] });
+  assert.deepEqual(validateFlex(at(1)).errors.map((line) => line.split(' ')[0]), ['dish', 'name', 'site', 'bends[0].note', 'limit.text']);
+  assert.match(validateFlex(at(1)).errors[0], /^dish has 101 characters\. Use 100 or fewer\.$/);
+  // One Oven keeps the first 240 characters of an answer, so the longest one has to fit.
+  assert.ok(canItBend(at(0), { temp_c: 185, rest_min: 180 }).says.length <= 240);
+});
+
 test('canItBend says yes, makes a counter offer, or says no', () => {
   const yes = canItBend(tart, { temp_c: 180, rest_min: 30 });
   assert.equal(yes.answer, 'yes');
   assert.deepEqual(yes.offer, { temp_c: 180, minutes: 45, rest_max_min: 40 });
   assert.equal(yes.says, 'Yes. 45 minutes at 180, and I can wait 40. Start it on a hot tray and the base stays crisp.');
+  assert.equal(yes.note, 'Start it on a hot tray and the base stays crisp.');
   assert.deepEqual(yes.asked, { temp_c: 180, rest_min: 30 });
 
   const counter = canItBend(tart, { temp_c: 160, rest_min: 0 });
   assert.equal(counter.answer, 'counter');
   assert.match(counter.says, /^Not 160\. I can do 180 for 45 minutes/);
-  assert.match(canItBend(tart, { temp_c: 180, rest_min: 60 }).says, /^Not with a 60 minute wait\./);
+  const roots = canItBend({ ...tart, bends: [{ temp_c: 180, minutes: 55, rest_max_min: 20, note: 'They come out softer, with less crust.' }] }, { temp_c: 180, rest_min: 40 });
+  assert.equal(roots.says, 'I cannot wait 40 minutes. I can do 180 for 55 minutes, and I can wait 20. They come out softer, with less crust.');
+  assert.equal(roots.note, 'They come out softer, with less crust.');
+  assert.match(canItBend(tart, { temp_c: 180, rest_min: 80 }).says, /^I cannot wait 80 minutes\. I can do 180/);
+  assert.match(canItBend({ ...tart, printed: { ...tart.printed, rest_max_min: 0 } }, { temp_c: 200, rest_min: 1 }).says, /^I cannot wait 1 minute\./);
 
   // Nearest temperature among the options that wait long enough, before nearer ones that do not.
   assert.equal(canItBend(crumble, { temp_c: 200, rest_min: 60 }).offer.temp_c, 180);
@@ -135,6 +161,9 @@ test('canItBend says yes, makes a counter offer, or says no', () => {
   assert.equal(no.answer, 'no');
   assert.deepEqual(no.offer, tart.printed);
   assert.equal(no.says, 'No. Under 180 the base goes soft.');
+  assert.equal(no.note, '');
+  assert.equal(canItBend(tart, { temp_c: 200, rest_min: 0 }).note, '', 'the printed setting has no note here');
+  assert.equal(canItBend(rolls, { temp_c: 200, rest_min: 0 }).note, '', 'nor does a bend without one');
   for (const bad of [{}, { temp_c: 99 }, { temp_c: 180.5 }, { temp_c: 180, rest_min: -1 }, { temp_c: '180' }]) {
     assert.throws(() => canItBend(tart, bad), RangeError);
   }
@@ -238,10 +267,24 @@ test('solve handles edges and refuses bad input', () => {
   assert.deepEqual(solve({ ...DINNER, items: [huge, { id: 'b', options: [] }] }).left_out, ['a', 'b']);
   assert.throws(() => solve({ ...DINNER, shelves: 0, items: [] }), /shelves/);
   assert.throws(() => solve({ ...DINNER, items: [huge, huge] }), /share the id/);
-  assert.throws(() => solve({ ...DINNER, items: [{ id: 'a', options: [{ temp_c: 180 }] }] }), /whole temp_c/);
+  const one = (option) => ({ ...DINNER, items: [{ id: 'mug', options: [{ temp_c: 180, minutes: 30, rest_max_min: 0, ...option }] }] });
+  assert.throws(() => solve(one({ temp_c: 2001 })), /^TypeError: mug: temp_c must be a whole number from 1 to 2000 \(Celsius\)$/);
+  assert.throws(() => solve(one({ minutes: undefined })), /mug: minutes must be a whole number from 1 to 1440/);
+  assert.throws(() => solve(one({ rest_max_min: -5 })), /mug: rest_max_min must be a whole number from 0 to 1440/);
+  assert.throws(() => solve({ ...one(), change_min: 500 }), /^TypeError: change_min must be a whole number from 0 to 240/);
+  assert.equal(solve(one({ temp_c: 2000 })).placed.length, 1);
+  assert.throws(() => canItBend(tart, { temp_c: 1000 }), /from 100 to 260/);
   const capped = solve({ ...DINNER, node_limit: 3, items: SAMPLES.map((f) => ({ id: f.dish, options: optionsOf(f) })) });
   assert.equal(capped.exact, false);
   assertObeys(capped, { ...DINNER, items: SAMPLES.map((f) => ({ id: f.dish, options: optionsOf(f) })) });
+});
+
+test('the kiln example fits all three loads once one potter bends', () => {
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL('../examples/shared-kiln.mjs', import.meta.url))], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^Made-up numbers/);
+  assert.match(run.stdout, /2 of 3 loads/);
+  assert.match(run.stdout, /3 of 3 loads/);
 });
 
 test('negotiate only plans with printed recipes and offers it received', async () => {

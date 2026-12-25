@@ -140,6 +140,7 @@ export async function runDinner(dinner, { max_questions = 12 } = {}) {
     index: dinner.index,
     size: dinner.dishes.length,
     askable: dinner.dishes.filter((f) => f.askable).length,
+    reachable: dinner.dishes.filter(reachable).length,
     printed: measure(talked.before),
     negotiate: asked,
     oneWait: askEverything(dinner, [0]),
@@ -171,6 +172,7 @@ export async function evaluate({ dinners = 400, seed = 1900, max_questions = 12 
     dinners, seed, max_questions,
     dishes: sum((r) => r.size),
     askable: sum((r) => r.askable),
+    reachable: sum((r) => r.reachable),
     table: Object.fromEntries(ways.map((way) => [way, {
       dishes: sum((r) => r[way].dishes),
       full: count((r) => r[way].dishes === r.size),
@@ -204,7 +206,7 @@ const WHY = {
 function report(r, { command, contract }) {
   const row = (label, way) => {
     const t = r.table[way];
-    const asked = way === 'printed' ? '0' : way === 'ceiling' ? 'not a real option' : `${(t.questions / r.dinners).toFixed(1)} (most ${t.questionsMax})`;
+    const asked = way === 'printed' ? '0' : way === 'ceiling' ? `0, and ${(r.reachable / r.dinners).toFixed(1)} files read` : `${(t.questions / r.dinners).toFixed(1)} (most ${t.questionsMax})`;
     return `| ${label} | ${t.dishes} of ${r.dishes} (${pct(t.dishes, r.dishes)}) | ${t.full} of ${r.dinners} (${pct(t.full, r.dinners)}) | ${asked} |`;
   };
   const worst = r.failures.slice(0, 12);
@@ -234,7 +236,9 @@ ${row('Printed times only', 'printed')}
 ${row('**One Oven: `negotiate()`**', 'negotiate')}
 ${row('Every temperature on the board, asked up front with no wait', 'oneWait')}
 ${row('Every temperature on the board, asked up front at waits of 0, 30, 60 and 90', 'fourWaits')}
-${row('Ceiling: the planner sees every option each reachable site declares', 'ceiling')}
+${row('Every declared setting known (one file per site, if every site published its table)', 'ceiling')}
+
+The last row is the ceiling: no way of planning can fit more dishes. Where recipe sites publish their tables, reading them is the better choice, and asking is for sites that do not publish one, that answer from a server, or that are asked an open question.
 
 - Asking helped in ${r.gained} of ${r.dinners} dinners (${pct(r.gained, r.dinners)}). In ${r.noGain} dinners something was left out and asking did not add a dish.
 - Against the 4-wait survey, \`negotiate()\` used ${pct(r.table.negotiate.questions, r.table.fourWaits.questions)} of the questions. It fitted fewer dishes in ${r.worse.fourWaits} dinners and more in ${r.beats.fourWaits}.

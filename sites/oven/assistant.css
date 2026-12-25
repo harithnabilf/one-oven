@@ -24,9 +24,34 @@
   border-radius: 12px;
   background: var(--chrome);
 }
-.assistant > p { max-width: 68ch; margin-top: 10px; line-height: 1.5; }
+.assistant-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(24px, 3.4vw, 72px); align-items: start; }
+.assistant-intro > p { max-width: 62ch; margin-top: 10px; line-height: 1.5; }
 .assistant .assistant-note { color: var(--ink-soft); font-size: 0.9375rem; }
 #assistant-status { font-weight: 700; }
+
+/* Who is who: this page's agents on one board, the recipe sites' agents outside it. */
+.team h3 { font-size: 1.125rem; font-weight: 750; line-height: 1.2; }
+.team ul { margin: 0; padding: 0; list-style: none; }
+.team p { margin: 0; }
+.team-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 12px; }
+.team-here, .team-there { padding: 16px 18px; border-radius: 14px; }
+.team .team-here { position: relative; display: grid; align-content: start; gap: 16px; padding: 16px 18px; background: var(--mint); }
+.team-there { position: relative; border: 2px dashed var(--ink-soft); }
+.team-there::before { content: ""; position: absolute; right: 100%; top: 36px; width: 42px; border-top: 2px dashed var(--ink-soft); }
+.team-agent { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; }
+/* The line from one agent's knob to the next. */
+.team-agent:not(:last-child)::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: -16px; width: 2px; background: var(--ink); }
+.team-knob { position: relative; display: block; width: 34px; height: 34px; border: 3px solid var(--ink); border-radius: 50%; background: #26312c; box-shadow: inset 0 0 0 1.5px #8b9992; }
+.team-knob::after { content: ""; position: absolute; left: 12px; top: 4px; width: 4px; height: 10px; border-radius: 2px; background: #eaf6ef; }
+.team h4 { margin: 0; font-size: 1.0625rem; font-weight: 750; line-height: 1.2; }
+.team-agent p, .team-there > p { font-size: 0.9375rem; line-height: 1.4; }
+.team .team-when { font-weight: 700; }
+.team-there ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin: 12px 0; }
+.team-there li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: center; font-weight: 700; font-size: 0.9375rem; line-height: 1.2; overflow-wrap: anywhere; }
+.team-there small { display: block; font-size: 0.875rem; font-weight: 400; color: var(--ink-soft); }
+.team-there .team-knob { width: 22px; height: 22px; border-width: 2px; background: var(--mint-hi); }
+.team-there .team-knob::after { left: 7.5px; top: 2px; width: 3px; height: 7px; background: var(--ink); }
+.team .team-key { margin-top: 12px; font-size: 0.9375rem; line-height: 1.4; }
 
 /* The runtime reads these variables for its chat, settings and agent panels. */
 #agent-app {
@@ -77,6 +102,8 @@
 #agent-app .ns-agents { gap: 14px; padding: 4px; border: 0; border-radius: 0; }
 #agent-app .ns-agents h3 { color: var(--ns-fg); font-size: 1rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
 #agent-app #ns-anodes { display: grid; gap: 14px; }
+/* The map above names the partners. Here they appear once they are really at work. */
+#agent-app .ns-anode.idle:not(:first-child) { display: none; }
 #agent-app .ns-anode { flex: 0 1 auto; gap: 12px; padding: 0; border: 0; background: transparent; }
 #agent-app .ns-anode.active { box-shadow: none; }
 /* The runtime's emoji becomes the knob's face, with a pointer that turns. */
@@ -130,9 +157,11 @@
 }
 #agent-app .assistant-ideas button:hover { background: #ffffff; }
 
-/* The conversation, behind glass. The height applies only once the runtime has mounted
-   the chat, so a failed load leaves no empty box. */
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: clamp(460px, 60vh, 620px); }
+/* The conversation, behind glass. It stays as short as the column beside it until there is
+   a conversation. The height applies only once the runtime has mounted the chat, so a failed
+   load leaves no empty box. */
+#agent-app.ns-composed-app [data-ns-slot="chat"] { min-height: 230px; }
+#agent-app.ns-composed-app:has(.ns-msg.user) [data-ns-slot="chat"] { height: clamp(460px, 60vh, 620px); }
 #agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; }
 #agent-app .ns-chat { border: var(--rim); border-radius: 16px; background: var(--ns-bg); }
 #agent-app .ns-chat > details { color: #dcebe3; }
@@ -226,6 +255,12 @@
 }
 .assistant-review .assistant-decline { background: transparent; color: var(--ink); }
 
+@media (max-width: 1180px) { .assistant-head { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) {
+  .team-map { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .team-there::before { right: auto; left: 32px; top: auto; bottom: 100%; width: 0; height: 28px; border-top: 0; border-left: 2px dashed var(--ink-soft); }
+  .team-there ul { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 860px) {
   .assistant { border-radius: 20px; }
   .assistant-panels { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }

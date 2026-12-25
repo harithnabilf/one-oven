@@ -1,15 +1,15 @@
 // Tests for the recipe reader, the site writer, the ZIP writer, the build and the server.
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { validateFlex } from "../kit/flex.mjs";
-import { fromJsonLd, makeSite, networkName } from "../kit/site.mjs";
+import { LIMITS, canItBend, validateFlex } from "../kit/flex.mjs";
+import { dishId, fromJsonLd, makeSite, networkName } from "../kit/site.mjs";
 import { crc32, zip } from "../kit/zip.mjs";
-import { build } from "../scripts/build.mjs";
+import { build, fillTokens } from "../scripts/build.mjs";
 import { headersFor, parseHeaders, serveAll } from "../scripts/serve.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -130,7 +130,52 @@ test("makeSite refuses a bad network name, site name or address", () => {
   assert.throws(() => makeSite({ ...good, origin: "not a url" }));
   assert.equal(networkName("Crust & Crumb"), "crust_and_crumb_kitchen");
   assert.equal(networkName("7 Köche!"), "koche_kitchen");
+  assert.equal(networkName("Pat's Plum & Pie"), "pats_plum_and_pie_kitchen");
+  assert.equal(networkName("Pat\u2019s Plum & Pie"), "pats_plum_and_pie_kitchen");
   assert.equal(networkName("///"), "my_recipe_kitchen");
+});
+
+test("a long recipe name keeps its full id, from the kit to the answer", async () => {
+  const name = "Slow-roasted heritage tomato and caramelised red onion tarte tatin with thyme";
+  const dish = "slow-roasted-heritage-tomato-and-caramelised-red-onion-tarte-tatin-with-thyme";
+  assert.equal(dishId(name), dish);
+  const files = makeSite({ recipe: { ...RECIPE, name }, flex: { ...FLEX, dish: dishId(name), name }, network: "long_kitchen", brand: "Long", origin: "https://long.example" });
+  const file = path.join(temp, "long-recipe.mjs");
+  writeFileSync(file, files.get("recipe-data.js"));
+  const { flex } = (await import(pathToFileURL(file))).RECIPE;
+  assert.deepEqual(validateFlex(flex), { ok: true, errors: [] });
+  assert.equal(flex.name, name);
+  assert.equal(canItBend(flex, { temp_c: 200, rest_min: 5 }).dish, dish);
+});
+
+test("makeSite never writes a site One Oven would refuse", () => {
+  const good = { recipe: RECIPE, flex: FLEX, network: "a_kitchen", brand: "A", origin: "https://a.example" };
+  assert.throws(() => makeSite({ ...good, flex: { ...FLEX, name: "n".repeat(LIMITS.name + 1) } }), /cannot be published yet\. name has 101 characters\. Use 100 or fewer\./);
+  assert.throws(() => makeSite({ ...good, brand: "s".repeat(LIMITS.site + 1) }), /site has 61 characters/);
+  assert.throws(() => makeSite({ ...good, flex: { ...FLEX, dish: "a".repeat(LIMITS.dish + 1) } }), /dish has 101 characters/);
+  assert.throws(() => makeSite({ ...good, flex: { ...FLEX, printed: { temp_c: 300, minutes: 30, rest_max_min: 5 } } }), /printed\.temp_c must be/);
+  // Each "&" becomes "and", so an id can grow past its limit. It loses whole words then.
+  const long = dishId("ham & egg ".repeat(12));
+  assert.ok(long.length <= LIMITS.dish && /^ham-and-egg-.*[a-z]$/.test(long) && !long.includes("--"), long);
+  assert.equal(dishId("x".repeat(300)).length, LIMITS.dish);
+  assert.equal(dishId("Pat's 1st pie!"), "pats-1st-pie");
+  assert.equal(dishId("\u0643\u0639\u0643\u0629"), "");
+});
+
+test("makeSite publishes the table of settings only when the author asks for it", () => {
+  const flex = { ...FLEX, bends: [{ temp_c: 180, minutes: 40, rest_max_min: 35 }] };
+  const make = (more) => makeSite({ recipe: RECIPE, flex, network: "a_kitchen", brand: "A", origin: "https://a.example", ...more });
+  const quiet = make({});
+  assert.ok(!quiet.has("flex.json"));
+  for (const [file, text] of quiet) assert.ok(!text.includes("flex.json"), file);
+  assert.doesNotMatch(quiet.get("index.html"), /Settings this recipe allows|up to 35 min/);
+  // A static site still has to carry the settings, and the docs say so.
+  assert.match(quiet.get("recipe-data.js"), /"rest_max_min": 35/);
+  const open = make({ publishTable: true });
+  assert.deepEqual(JSON.parse(open.get("flex.json")).bends, flex.bends);
+  assert.match(open.get("index.html"), /<link rel="alternate"[^>]*href="flex\.json">/);
+  assert.match(open.get("index.html"), /Settings this recipe allows[\s\S]*up to 35 min/);
+  assert.match(open.get("_headers"), /\/flex\.json\n  Access-Control-Allow-Origin: \*/);
 });
 
 test("makeSite keeps the author's own page and adds the two sections once", () => {
@@ -176,10 +221,21 @@ test("no origin token is left in any built text file, and the Card Box has no ag
   for (const site of built.sites) {
     for (const file of readdirSync(path.join(built.dist, site.id), { recursive: true })) {
       if (file.startsWith("runtime") || !/\.(html|m?js|json|css|hocon)$/.test(file)) continue;
-      assert.ok(!/\{\{ORIGIN_[A-Z_]+\}\}/.test(readFileSync(path.join(built.dist, site.id, file), "utf8")), `${site.id}/${file}`);
+      assert.ok(!/\{\{(ORIGIN_[A-Z_]+|REPO_URL)\}\}/.test(readFileSync(path.join(built.dist, site.id, file), "utf8")), `${site.id}/${file}`);
     }
   }
   assert.deepEqual(readdirSync(path.join(built.dist, "card-box")), ["index.html"]);
+});
+
+test("the source link is filled from sites.config.json", () => {
+  const { repo } = JSON.parse(readFileSync(path.join(ROOT, "sites.config.json"), "utf8"));
+  const page = readFileSync(path.join(built.dist, "oven/publish.html"), "utf8");
+  assert.ok(page.includes(`<a data-repo href="${repo}" hidden>`));
+  assert.equal(fillTokens('<a data-repo href="{{REPO_URL}}">', [], "https://example.com/x"), '<a data-repo href="https://example.com/x">');
+});
+
+test("the sample sites do not publish their table of settings", () => {
+  for (const id of AGENT_BLOGS) assert.ok(!existsSync(path.join(built.dist, id, "flex.json")), id);
 });
 
 test("partners.json lists the five dishes as printed", () => {
@@ -194,8 +250,8 @@ test("partners.json lists the five dishes as printed", () => {
 test("a live build uses workers.dev addresses and writes deploy configs", async () => {
   const live = await build({ live: "demo-name", out: path.join(temp, "live"), quiet: true });
   assert.deepEqual(live.errors, []);
-  const flex = JSON.parse(readFileSync(path.join(live.dist, "allium-house/flex.json"), "utf8"));
-  assert.equal(flex.url, "https://one-oven-allium-house.demo-name.workers.dev/");
+  const { RECIPE: made } = await import(pathToFileURL(path.join(live.dist, "allium-house/recipe-data.js")));
+  assert.equal(made.flex.url, "https://one-oven-allium-house.demo-name.workers.dev/");
   const config = JSON.parse(readFileSync(path.join(live.dist, "allium-house.wrangler.jsonc"), "utf8").replace(/^\/\/.*\n/, ""));
   assert.equal(config.name, "one-oven-allium-house");
   assert.equal(config.assets.directory, "./allium-house");
@@ -209,11 +265,18 @@ test("the server sends CORS on agent files only, the worker policy, and never bl
   try {
     const blog = running.sites.find((site) => site.id === "allium-house").origin;
     const head = async (file) => fetch(blog + file, { method: "HEAD" });
-    for (const file of ["/agent-manifest.json", "/allium_house_kitchen.network.json", "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json", "/flex.json"]) {
+    for (const file of ["/agent-manifest.json", "/allium_house_kitchen.network.json", "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"]) {
       const response = await head(file);
       assert.equal(response.status, 200, file);
       assert.equal(response.headers.get("access-control-allow-origin"), "*", file);
       assert.match(response.headers.get("content-type"), /^application\/json/);
+    }
+    assert.equal((await head("/flex.json")).status, 404);
+    for (const file of [`${blog}/allium_house_kitchen.hocon`, `${running.sites[0].origin}/one_oven.hocon`]) {
+      const response = await fetch(file, { method: "HEAD" });
+      assert.equal(response.status, 200, file);
+      assert.equal(response.headers.get("access-control-allow-origin"), "*", file);
+      assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8", file);
     }
     const page = await head("/");
     assert.equal(page.headers.get("access-control-allow-origin"), null);
@@ -277,4 +340,20 @@ test("the command line turns a bare JSON-LD file into a site that passes the off
   assert.doesNotMatch(check.stdout, /WARNING/);
   assert.equal(cli("make", page, flexFile, "--origin", "https://leek.example", "--out", out).status, 1);
   assert.equal(cli("make", page).status, 1);
+  assert.ok(!existsSync(path.join(out, "flex.json")));
+  const open = path.join(temp, "made-open");
+  assert.equal(cli("make", page, flexFile, "--origin", "https://leek.example", "--publish-table", "--out", open).status, 0);
+  assert.ok(existsSync(path.join(open, "flex.json")));
+
+  // The kit folder on its own has no runtime. It says so, writes nothing, and takes --runtime.
+  const alone = path.join(temp, "alone/kit");
+  cpSync(path.join(ROOT, "kit"), alone, { recursive: true });
+  const moved = (...args) => spawnSync(process.execPath, [path.join(alone, "cli.mjs"), "make", page, flexFile, "--origin", "https://leek.example", "--out", path.join(temp, "alone/site"), ...args], { encoding: "utf8" });
+  const lost = moved();
+  assert.equal(lost.status, 1);
+  assert.match(lost.stderr, /^I could not find the official Agentic Web runtime in .*--runtime DIR\.\n$/);
+  assert.ok(!existsSync(path.join(temp, "alone/site")));
+  const found = moved("--runtime", path.join(ROOT, "vendor/agentify-website/runtime"));
+  assert.equal(found.status, 0, found.stderr);
+  assert.ok(existsSync(path.join(temp, "alone/site/runtime/index.js")));
 });

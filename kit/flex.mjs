@@ -8,12 +8,28 @@
  * @typedef {{flex_version:1, dish:string, name:string, site:string, url:string, printed:Bend,
  *   bends:Bend[], limit?:{min_temp_c:number, max_temp_c:number, text:string}}} Flex
  * @typedef {{dish:string, asked:{temp_c:number, rest_min:number}, answer:'yes'|'counter'|'no',
- *   offer:{temp_c:number, minutes:number, rest_max_min:number}, says:string, url:string}} Answer
+ *   offer:{temp_c:number, minutes:number, rest_max_min:number}, says:string, note?:string, url:string}} Answer
+ *   `says` is the whole line. `note` is the author's own note on the offered option, alone, or
+ *   an empty string when there is none.
  */
 
 export const FLEX_VERSION = 1;
 /** What a question may ask, and what a record may declare. */
 export const RANGE = Object.freeze({ temp_c: [100, 260], minutes: [5, 600], rest_min: [0, 180] });
+/** The longest texts a record may hold, in characters. `note` also covers `limit.text`. */
+export const LIMITS = Object.freeze({ dish: 100, name: 100, site: 60, note: 160 });
+
+/**
+ * True for a setting any side of the exchange may use: 100 to 260 C, 5 to 600 minutes in
+ * steps of 5, and a longest wait of 0 to 180 minutes. A page that asks other sites should
+ * check every offer and printed setting with this before it uses one.
+ * @param {unknown} option
+ */
+export function isOption(option) {
+  return isObject(option) && within(option.temp_c, RANGE.temp_c)
+    && within(option.minutes, RANGE.minutes) && option.minutes % 5 === 0
+    && within(option.rest_max_min, RANGE.rest_min);
+}
 
 /**
  * Check a Recipe Flex record. Errors are written for the recipe's author.
@@ -26,9 +42,10 @@ export function validateFlex(flex) {
   if (flex.flex_version !== FLEX_VERSION) errors.push(`flex_version must be ${FLEX_VERSION}.`);
   if (typeof flex.dish !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(flex.dish)) {
     errors.push('dish must be a short id such as onion-tart (small letters, digits and hyphens).');
-  }
+  } else if (flex.dish.length > LIMITS.dish) errors.push(tooLong('dish', flex.dish));
   for (const key of ['name', 'site']) {
     if (typeof flex[key] !== 'string' || !flex[key].trim()) errors.push(`${key} is missing.`);
+    else if (flex[key].length > LIMITS[key]) errors.push(tooLong(key, flex[key]));
   }
   if (typeof flex.url !== 'string' || !/^https?:\/\/[^\s/]+/.test(flex.url)) errors.push('url must be a full web address.');
 
@@ -54,6 +71,7 @@ export function validateFlex(flex) {
     } else if (limit.min_temp_c > limit.max_temp_c) {
       errors.push('limit has min_temp_c above max_temp_c.');
     } else {
+      if (limit.text.length > LIMITS.note) errors.push(tooLong('limit.text', limit.text, LIMITS.note));
       [['printed', flex.printed], ...bends.map((bend, i) => [`bends[${i}]`, bend])].forEach(([label, option]) => {
         if (!Number.isInteger(option?.temp_c)) return;
         if (option.temp_c < limit.min_temp_c || option.temp_c > limit.max_temp_c) {
@@ -87,6 +105,7 @@ export function canItBend(flex, { temp_c, rest_min = 0 } = {}) {
     answer,
     offer: bare(option),
     says,
+    note: option.note ?? '',
     url: flex.url,
   });
   const { printed, bends } = flex;
@@ -105,7 +124,7 @@ export function canItBend(flex, { temp_c, rest_min = 0 } = {}) {
   const patient = bends.filter(waits).sort(near)[0];
   const offer = patient ?? [...bends].sort(near)[0];
   const known = [printed, ...bends].some((option) => option.temp_c === temp_c);
-  const refusal = known ? `Not with a ${rest_min} minute wait.` : `Not ${temp_c}.`;
+  const refusal = known ? `I cannot wait ${rest_min} minute${rest_min === 1 ? '' : 's'}.` : `Not ${temp_c}.`;
   return reply('counter', offer, withNote(`${refusal} I can do ${offer.temp_c} for ${offer.minutes} minutes, and ${canWait(offer)}.`, offer));
 }
 
@@ -127,6 +146,10 @@ function within(value, [low, high]) {
 
 function bare({ temp_c, minutes, rest_max_min }) {
   return { temp_c, minutes, rest_max_min };
+}
+
+function tooLong(key, text, most = LIMITS[key]) {
+  return `${key} has ${text.length} characters. Use ${most} or fewer.`;
 }
 
 function optionKey({ temp_c, minutes, rest_max_min }) {
@@ -155,6 +178,7 @@ function checkOption(option, label, errors) {
   if (!within(option.temp_c, RANGE.temp_c)) errors.push(`${label}.temp_c must be a whole number from 100 to 260 (Celsius).`);
   if (!within(option.minutes, RANGE.minutes) || option.minutes % 5) errors.push(`${label}.minutes must be a multiple of 5, from 5 to 600.`);
   if (!within(option.rest_max_min, RANGE.rest_min) || option.rest_max_min % 5) errors.push(`${label}.rest_max_min must be a multiple of 5, from 0 to 180.`);
-  if (option.note !== undefined && (typeof option.note !== 'string' || option.note.length > 200)) errors.push(`${label}.note must be text of at most 200 characters.`);
+  if (option.note !== undefined && typeof option.note !== 'string') errors.push(`${label}.note must be text.`);
+  else if (option.note?.length > LIMITS.note) errors.push(tooLong(`${label}.note`, option.note, LIMITS.note));
   return errors.length === before;
 }

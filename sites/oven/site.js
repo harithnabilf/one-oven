@@ -3,6 +3,7 @@
 // It starts from the official templates/site.js of the agentify-website skill. The page
 // needs an element with id "assistant"; the inside is built here when the page has none.
 import { board } from "./js/board.js";
+import { readAnswer, replyText } from "./js/partners.js";
 
 /**
  * Boots the browser runtime in the page's assistant section, and asks the visitor before
@@ -15,7 +16,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key.
    */
-  static GREETING = "Tell me in your own words what has to be ready, and when. I can change dinner time, shelves and dishes, get the recipe sites asked, and put a question about one recipe to its own site. You see every question before it leaves.";
+  static GREETING = "Tell me in your own words what has to be ready, and when. I can change dinner time, shelves and dishes, get the recipe sites asked, and put a question about one recipe to its own site. You choose which sites can be asked, and every question is listed on this page.";
 
   /**
    * The first chat message while there is no key.
@@ -28,13 +29,25 @@ export class AssistantMount {
   static STATUS = {
     needsKey: "The oven above works without a key. To ask in your own words, add your AI provider key in AI model settings below.",
     ready: "Connected to the oven above. Ask in your own words.",
-    failed: "The assistant could not load. The oven above still works.",
+    failed: "The assistant could not load",
   };
 
   /**
-   * The confirmation dialog's words for each irreversible action.
+   * The confirmation dialog's words for each action of this page that has its own. The
+   * runtime asks before an irreversible action only. previewWrites() adds the others,
+   * which get their title and details from previewOf().
    */
   static DIALOGS = {
+    set_dinner: {
+      sentence: "The assistant asked for this change to the oven plan. It stays on this page, and you can change it back above.",
+      confirm: "Yes, change it",
+      decline: "Leave it as it is",
+    },
+    set_dish: {
+      sentence: "The assistant asked for this change to tonight's dishes. It stays on this page, and you can change it back above.",
+      confirm: "Yes, change it",
+      decline: "Leave it as it is",
+    },
     start_over: {
       title: "Start over?",
       sentence: "This clears every answer the recipe sites gave and puts dinner time, shelves and dishes back as they were at first. Each site needs your permission again. You cannot undo it.",
@@ -67,6 +80,9 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       AssistantMount.shareTheClock(booted.engine);
+      AssistantMount.previewWrites(booted.engine);
+      AssistantMount.recordContacts(booted.engine);
+      AssistantMount.explainRefusals(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey ? AssistantMount.STATUS.needsKey : AssistantMount.STATUS.ready;
       if (needsKey) {
@@ -82,11 +98,22 @@ export class AssistantMount {
       AssistantMount.addIdeas(booted.engine);
       return booted.engine;
     } catch (error) {
-      // The page must keep working without the assistant.
-      status.textContent = AssistantMount.STATUS.failed;
+      // The page must keep working without the assistant, and the visitor should see why.
+      status.textContent = AssistantMount.failure(error);
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Say why the assistant did not start. The reason comes from this site's own files.
+   *
+   * :param error: What boot() threw.
+   * :return: The status line.
+   */
+  static failure(error) {
+    const reason = String(error?.message || error || "").trim().replace(/[.\s]+$/, "").slice(0, 300);
+    return `${AssistantMount.STATUS.failed}${reason ? `: ${reason}` : ""}. The oven above still works.`;
   }
 
   /**
@@ -201,15 +228,185 @@ export class AssistantMount {
    * :param engine: The runtime's engine.
    */
   static shareTheClock(engine) {
-    let composition = null;
     const makeCtx = engine._makeCtx.bind(engine);
     engine._makeCtx = (options) => {
-      composition = options.composition;
+      AssistantMount.composition = options.composition;
       return makeCtx(options);
     };
     const partners = board.partners;
     const askVisitor = partners.askVisitor;
-    partners.askVisitor = (list) => engine.askVisitor(() => askVisitor(list), composition);
+    partners.askVisitor = (list, about) => engine.askVisitor(() => askVisitor(list, about), AssistantMount.composition);
+  }
+
+  /**
+   * Show the visitor a change before an agent makes it, as the specification asks in
+   * section 3.1. The runtime does this by itself for irreversible actions only. The page's
+   * own controls do not pass here, so they stay instant. The actions that contact a
+   * recipe site have the page's permission sheet instead.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static previewWrites(engine) {
+    const pageOrigin = new URL(document.URL).origin;
+    const execute = engine.actions.execute.bind(engine.actions);
+    engine.actions.execute = (plan, confirm, id) => {
+      const previewed = plan.some(({ entry }) => entry.effect === "write"
+        && Object.hasOwn(AssistantMount.DIALOGS, entry.name) && new URL(entry.base).origin === pageOrigin);
+      // A chat form is confirmed through onActionConfirm already.
+      if (!previewed || confirm === engine.onActionConfirm) {
+        return execute(plan, confirm, id);
+      }
+      return execute(plan, (items) => engine.askVisitor(() => AssistantMount.review(items), AssistantMount.composition), id);
+    };
+  }
+
+  /**
+   * List the agents' own contacts with recipe sites on the page, next to the ones the
+   * board makes. The trace says when the runtime opens a site's agent, also after
+   * "Always allow", which shows no card. Each call to that site's actions is noted where
+   * it is made.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static recordContacts(engine) {
+    const pageOrigin = new URL(document.URL).origin;
+    const { partners } = board;
+    const opened = new Map();
+    engine.trace.addEventListener("event", ({ detail }) => {
+      if (detail.kind !== "remote_fetch") {
+        return;
+      }
+      if (detail.phase === "start") {
+        const origin = new URL(detail.url, `${new URL(pageOrigin).protocol}//${detail.peerOrigin}/`).origin;
+        if (origin !== pageOrigin) {
+          opened.set(detail.id, partners.note(AssistantMount.partnerAt(origin), "assistant", "Opened its public agent files"));
+        }
+      } else if (detail.phase === "end" && opened.has(detail.id)) {
+        const entry = opened.get(detail.id);
+        opened.delete(detail.id);
+        if (detail.status === "error") {
+          partners.reply(entry, "could not be used");
+        } else {
+          entry.text = entry.sent = "Opened its public agent files and the action bridge";
+          partners.reply(entry, null);
+        }
+      }
+    });
+    const register = engine.actions.register.bind(engine.actions);
+    engine.actions.register = (scope, definition, execute) => {
+      const { origin } = new URL(scope.base);
+      if (!execute || origin === pageOrigin) {
+        return register(scope, definition, execute);
+      }
+      return register(scope, definition, async (args, context) => {
+        const partner = AssistantMount.partnerAt(origin);
+        const entry = partners.note(partner, "assistant", `${definition.name} ${JSON.stringify(args)}`.slice(0, 300));
+        try {
+          const result = await execute(args, context);
+          partners.reply(entry, AssistantMount.replyOf(origin, definition.name, args, result));
+          return result;
+        } catch (error) {
+          partners.reply(entry, "no usable reply");
+          // The site's own error text could say anything, so no agent reads it.
+          console.warn(`${origin} did not answer ${definition.name}`, error);
+          throw new Error(`${partner.site} gave no usable answer to ${definition.name}.`);
+        }
+      });
+    };
+  }
+
+  /**
+   * :param origin: A recipe site's origin.
+   * :return: The site's name on the board, or its host when it is not there, and its origin.
+   */
+  static partnerAt(origin) {
+    const site = board.sites.find((entry) => entry.network_url && new URL(entry.network_url).origin === origin);
+    return { site: site ? site.site : new URL(origin).host, origin: origin };
+  }
+
+  /**
+   * Say in a few words what a recipe site sent back to an agent.
+   *
+   * :param origin: The site's origin.
+   * :param name: The action's name.
+   * :param args: What the action was called with.
+   * :param result: What came back.
+   * :return: The words for the page's list.
+   */
+  static replyOf(origin, name, args, result) {
+    if (name === "can_it_bend") {
+      const site = board.sites.find((entry) => entry.network_url && new URL(entry.network_url).origin === origin);
+      try {
+        return replyText(readAnswer(result, site, args));
+      } catch {
+        return "an answer this page could not read";
+      }
+    }
+    return name === "get_recipe" ? "its public recipe" : "an answer";
+  }
+
+  /**
+   * Tell the visitor why another site's agent was not used. The runtime gives the reason
+   * to the model only, and it can hold the other site's words. So the page shows its own
+   * line, and the model gets that line too.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static explainRefusals(engine) {
+    const resolveRemote = engine.resolveRemote.bind(engine);
+    engine.resolveRemote = async (ref, ...rest) => {
+      try {
+        return await resolveRemote(ref, ...rest);
+      } catch (error) {
+        if (String(error?.code || "").startsWith("COMPOSITION_")) {
+          throw error;
+        }
+        console.warn("Partner agent refused", error);
+        const why = AssistantMount.refusal(ref, error);
+        AssistantMount.showNotice(why);
+        throw new Error(why);
+      }
+    };
+    engine.trace.addEventListener("event", ({ detail }) => {
+      if (detail.kind === "run" && detail.phase === "start") {
+        AssistantMount.showNotice("");
+      }
+    });
+  }
+
+  /**
+   * :param ref: The address of the other site's agent.
+   * :param error: Why the runtime did not use it.
+   * :return: One plain line that names the site and the reason.
+   */
+  static refusal(ref, error) {
+    const { site } = AssistantMount.partnerAt(new URL(ref, document.URL).origin);
+    const text = String(error?.message || "");
+    const reason = /allowed_peers/.test(text) ? "it is not on this page's list of sites its agents may contact"
+      : /failed validation/.test(text) ? "its agent network is not valid"
+      : /No published network named/.test(text) ? "it does not publish the agent this page asked for"
+      : "its agent could not be loaded";
+    return `${site} was not used: ${reason}.`;
+  }
+
+  /**
+   * Show one line under the chat, or clear it.
+   *
+   * :param text: The line, or an empty text.
+   */
+  static showNotice(text) {
+    let notice = document.querySelector("#assistant-notice");
+    if (!notice && text) {
+      notice = document.createElement("p");
+      notice.id = "assistant-notice";
+      notice.className = "assistant-notice";
+      notice.setAttribute("role", "status");
+      document.querySelector('#agent-app [data-ns-slot="chat"]')?.append(notice);
+    }
+    if (notice) {
+      notice.textContent = text;
+      notice.hidden = !text;
+    }
   }
 
   /**
@@ -251,7 +448,7 @@ export class AssistantMount {
     const pageOrigin = new URL(document.URL).origin;
     if (items.length > 1) {
       for (const item of items) {
-        if (item.origin === pageOrigin && Object.hasOwn(AssistantMount.DIALOGS, item.action)) {
+        if (item.origin === pageOrigin && item.effect === "irreversible" && Object.hasOwn(AssistantMount.DIALOGS, item.action)) {
           throw new Error(`Nothing ran. "${AssistantMount.DIALOGS[item.action].confirm}" needs its own confirmation, so ask the assistant to do that on its own.`);
         }
       }
@@ -260,7 +457,9 @@ export class AssistantMount {
     // runtime's dialog, which names that site's origin.
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
-      confirmed = await new Promise(AssistantMount.openDialog.bind(null, AssistantMount.dialogContent(items[0])));
+      const content = AssistantMount.dialogContent(items[0]);
+      // Without a title there is nothing to change, or the page is about to refuse.
+      confirmed = content.title ? await new Promise(AssistantMount.openDialog.bind(null, content)) : true;
     } else {
       confirmed = await AssistantMount.defaultReview(items);
     }
@@ -314,6 +513,10 @@ export class AssistantMount {
    */
   static dialogContent(item) {
     let details = {};
+    let title = AssistantMount.DIALOGS[item.action].title;
+    if (item.effect === "write") {
+      title = AssistantMount.previewOf(item.action, item.arguments);
+    }
     try {
       details = AssistantMount.reviewDetails(item.action);
     } catch (error) {
@@ -322,9 +525,41 @@ export class AssistantMount {
     }
     return {
       ...AssistantMount.DIALOGS[item.action],
+      title: title,
       details: details,
+      // The specification asks for the destination and the arguments before a write.
+      open: item.effect === "write" || !Object.keys(details).length,
       exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, null, 2)}`,
     };
+  }
+
+  /**
+   * Put a change an agent wants in one question, such as "Move dinner to 20:00 and use
+   * 1 shelf?".
+   *
+   * :param action: The action name, set_dinner or set_dish.
+   * :param args: The action's arguments.
+   * :return: The question, or "" when nothing would change or the page would refuse.
+   */
+  static previewOf(action, args) {
+    const state = board.state();
+    if (action === "set_dish") {
+      const dish = board.site(args.dish);
+      if (!dish || dish.on === args.on) {
+        return "";
+      }
+      return args.on ? `Put ${dish.name} back on tonight's menu?` : `Take ${dish.name} off tonight's menu?`;
+    }
+    if (board.whyNotDinner(args)) {
+      return "";
+    }
+    const shelves = `${args.shelves} ${args.shelves === 1 ? "shelf" : "shelves"}`;
+    const later = args.serve.padStart(5, "0") !== state.serve;
+    const other = args.shelves !== state.shelves;
+    if (later && other) {
+      return `Move dinner to ${args.serve} and use ${shelves}?`;
+    }
+    return later ? `Move dinner to ${args.serve}?` : other ? `Use ${shelves}?` : "";
   }
 
   /**
@@ -334,10 +569,13 @@ export class AssistantMount {
    * :return: Details by label, or {} when the action has none.
    */
   static reviewDetails(action) {
+    const state = board.state();
+    if (action === "set_dinner") {
+      return { "Now": `Dinner at ${state.serve}, ${state.shelves} ${state.shelves === 1 ? "shelf" : "shelves"}` };
+    }
     if (action !== "start_over") {
       return {};
     }
-    const state = board.state();
     const answered = [];
     const off = [];
     for (const dish of state.dishes) {
@@ -393,10 +631,9 @@ export class AssistantMount {
         list.append(term, description);
       }
       dialog.append(list);
-    } else {
-      // Without readable details, open the exact call, so the visitor still sees it.
-      exact.open = true;
     }
+    // Without readable details, or for a small change, open the exact call too.
+    exact.open = content.open;
     const confirmButton = document.createElement("button");
     confirmButton.textContent = content.confirm;
     confirmButton.addEventListener("click", dialog.close.bind(dialog, "confirm"));

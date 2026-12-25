@@ -21,13 +21,15 @@ const DISH_FIELD = {
  */
 class SiteActions {
   /**
-   * What each dish's status means, in words the agents can repeat.
+   * What each dish's status means, in words the agents can repeat. An answered dish shows
+   * what its site offered instead.
    */
   static STATUS = {
-    rigid: "its site has no agent, so it stays as printed",
+    rigid: "no agent, so nobody to ask and it cooks as printed",
     unasked: "not asked yet",
-    asked: "asked",
-    silent: "its site did not answer or was not allowed",
+    asked: "answered: nothing but the printed setting",
+    declined: "the visitor did not allow asking it",
+    silent: "asked, but gave no usable answer",
   };
 
   /**
@@ -45,26 +47,40 @@ class SiteActions {
   }
 
   /**
-   * The board as the agents read it: short keys in plain words, clock times, and each
-   * dish with only the options its own site has declared.
+   * Put a setting in words, with its units.
+   *
+   * :param option: A printed recipe or an offer from its site.
+   * :return: Text such as "180 °C 45 min, can wait 40".
+   */
+  static setting({ temp_c, minutes, rest_max_min }) {
+    return `${temp_c} °C ${minutes} min, can wait ${rest_max_min}`;
+  }
+
+  /**
+   * The board as the agents read it: few keys, clock times, one entry for each dish, and
+   * only settings its own site has declared. A small model on the visitor's computer may
+   * read this in every turn, so nothing is said twice and empty facts are left out.
    *
    * :return: Plain JSON data.
    */
   static readBoard() {
     const state = board.state();
-    const names = new Map(state.dishes.map((dish) => [dish.id, dish.name]));
     const plan = state.plan || state.before;
+    const dishes = {};
+    for (const dish of state.dishes) {
+      dishes[dish.id] = SiteActions.readDish(dish, plan);
+    }
     return {
       dinner: state.serve,
       shelves: state.shelves,
-      units: "24-hour clock times. Temperatures in Celsius. Waits are minutes between oven and table.",
-      ready_on_time: state.ready,
-      dishes_tonight: state.total,
-      dishes: state.dishes.map(SiteActions.readDish),
-      clashes_if_all_follow_the_print: SiteActions.readClashes(state.jam, names),
-      plan_uses: state.plan ? "printed recipes and what their own sites offered" : "printed recipes only; no site has been asked yet",
-      plan: plan ? SiteActions.readPlan(plan, names) : null,
-      left_this_page: (state.left_page || []).map(({ site, to, sent }) => ({ site, to, sent })),
+      units: "waits are minutes from oven to table",
+      ready: `${state.ready} of ${state.total} dishes on time`,
+      plan_from: state.plan ? "printed recipes and site offers" : "printed recipes only, no plan made yet",
+      ...(plan.left_out.length ? { clash: SiteActions.readClash(state.jam) } : {}),
+      ...(state.fix ? { fix: `${state.fix.shelves} shelves would fit ${state.fix.placed} of ${state.total}` } : {}),
+      ...(state.exhausted ? { more_questions: "none would help" } : {}),
+      dishes: dishes,
+      left_this_page: SiteActions.readContacts(state.left_page),
     };
   }
 
@@ -72,66 +88,71 @@ class SiteActions {
    * Describe one dish for the agents.
    *
    * :param dish: One dish from the board's state.
-   * :return: The dish, its site and link, and whether its site can be asked.
+   * :param plan: The plan now, with clock times on each dish.
+   * :return: The dish, its site and link, what its site said, and where it is in the plan.
    */
-  static readDish(dish) {
+  static readDish(dish, plan) {
+    const item = plan.placed.find((entry) => entry.id === dish.id);
+    const offers = dish.offers.map((offer) => `${SiteActions.setting(offer)}${offer.note ? ` ("${offer.note}")` : ""}`);
+    const place = item
+      // The solver counts shelves from 0, and a cook from 1.
+      ? `${item.option.temp_c} °C ${item.in} to ${item.out}, shelf ${item.shelf + 1}${item.rest ? `, waits ${item.rest}` : ""}`
+      : "does not fit";
     return {
-      id: dish.id,
       name: dish.name,
       site: dish.site,
-      page: dish.page,
-      tonight: dish.on,
-      can_be_asked: dish.askable,
-      status: SiteActions.STATUS[dish.status] || dish.status,
-      printed: dish.printed,
-      offered_by_its_site: dish.offers.map(({ temp_c, minutes, rest_max_min }) => ({ temp_c, minutes, rest_max_min })),
+      link: dish.page,
+      printed: SiteActions.setting(dish.printed),
+      its_site: offers.length ? `offers ${offers.join(" or ")}` : `${SiteActions.STATUS[dish.status]}${dish.status === "unasked" && dish.allowed ? ", but allowed" : ""}`,
+      plan: dish.on ? place : "off tonight",
     };
   }
 
   /**
-   * Describe the plan with names and clock times.
+   * Say which dishes want which heat when every dish follows its printed recipe. Dishes
+   * that want different heats are in each other's way.
    *
-   * :param plan: The board's plan, with clock times already on each dish.
-   * :param names: Dish names by id.
-   * :return: The placed dishes and the dishes left out.
+   * :param jammed: The board's jam: each dish at its printed time, with its clashes.
+   * :return: One line, coolest first.
    */
-  static readPlan(plan, names) {
-    const placed = [];
-    for (const item of plan.placed) {
-      placed.push({
-        id: item.id,
-        temp_c: item.option.temp_c,
-        minutes: item.option.minutes,
-        as_printed: item.option.printed === true,
-        in: item.in,
-        out: item.out,
-        waits_min: item.rest,
-        // The solver counts shelves from 0, and a cook from 1.
-        shelf: item.shelf + 1,
-      });
+  static readClash(jammed) {
+    const byHeat = new Map();
+    for (const { id, option } of jammed) {
+      byHeat.set(option.temp_c, [...(byHeat.get(option.temp_c) || []), id]);
     }
-    return { placed: placed, does_not_fit: plan.left_out.map((id) => names.get(id) || id) };
+    const heats = [...byHeat].sort(([a], [b]) => a - b).map(([temp, ids]) => `${temp} °C for ${ids.join(", ")}`);
+    return heats.length > 1 ? `one oven heat at a time, but the printed recipes want ${heats.join("; ")}` : `not enough shelves for ${heats[0]}`;
   }
 
   /**
-   * Name the dishes that clash when every dish follows its printed recipe.
+   * Count what this page and its agents asked each recipe site. The page lists every line.
    *
-   * :param jammed: The board's jam: each dish at its printed time, with its clashes.
-   * :param names: Dish names by id.
-   * :return: One entry for each dish that clashes.
+   * :param contacts: The board's list of contacts.
+   * :return: One line.
    */
-  static readClashes(jammed, names) {
-    const clashes = [];
-    for (const item of jammed || []) {
-      if (item.clashes.length) {
-        clashes.push({
-          id: item.id,
-          temp_c: item.option.temp_c,
-          clashes_with: item.clashes.map((id) => names.get(id) || id),
-        });
-      }
+  static readContacts(contacts) {
+    const asked = new Map();
+    for (const { site, kind, text } of contacts) {
+      asked.set(site, (asked.get(site) || 0) + (kind !== "opened" && text.includes("{") ? 1 : 0));
     }
-    return clashes;
+    const sites = [...asked].map(([site, count]) => `${count} to ${site}`);
+    return sites.length ? `questions: ${sites.join(", ")}. The page lists each one.` : "nothing";
+  }
+
+  /**
+   * Describe one answer from a recipe site.
+   *
+   * :param answer: The answer from the board, already checked and cleaned.
+   * :return: The answer, and the site's own words apart from its note.
+   */
+  static readAnswer({ answer, offer, says, note, url }) {
+    return {
+      answer: answer,
+      offer: SiteActions.setting(offer),
+      says: note && says.endsWith(note) ? says.slice(0, -note.length).trim() : says,
+      ...(note ? { note: note } : {}),
+      link: url,
+    };
   }
 
   /**
@@ -145,7 +166,7 @@ class SiteActions {
     if (!result?.ok) {
       return { ok: false, reason: result?.reason || "The page refused, and nothing changed." };
     }
-    return { ok: true, ...(result.answer ? { answer: result.answer } : {}), board: SiteActions.readBoard() };
+    return { ok: true, ...(result.answer ? { answer: SiteActions.readAnswer(result.answer) } : {}), board: SiteActions.readBoard() };
   }
 
   /**
@@ -154,7 +175,7 @@ class SiteActions {
   static getBoard() {
     return {
       name: "get_board",
-      description: "Read the oven plan on this page: dinner time, shelves, each dish with its site, link, printed temperature and time, whether its site can be asked, what that site has already said, which dishes clash, and the current plan. Changes nothing. Call it before answering about the plan or a dish, and again in each turn that needs it: the visitor can also use the page.",
+      description: "Read the oven on this page: dinner time, shelves, which dishes clash, and each dish with its site, link, printed setting, what its site said, and its place in the plan. Changes nothing. Call it in each turn, before you answer about the plan or a dish: the visitor can also use the page.",
       effect: "read",
       inputSchema: NO_INPUT,
       execute: SiteActions.readBoard,
@@ -167,7 +188,7 @@ class SiteActions {
   static setDinner() {
     return {
       name: "set_dinner",
-      description: "Set when dinner is and how many oven shelves can be used at once. Call it only when the visitor asks. Contacts nobody. Give both values: read the one the visitor did not change from website_get_board. Returns the new board, or ok false with a reason.",
+      description: "Move dinner to another time, or change how many oven shelves can be used at once. Call it only when the visitor asks. The page shows them the change first. Give both values: read the one they did not change from website_get_board. Returns the new board, or ok false with a reason.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -198,7 +219,7 @@ class SiteActions {
   static setDish() {
     return {
       name: "set_dish",
-      description: "Put one dish on tonight's menu or take it off. Call it only when the visitor asks. Contacts nobody. What its site already said is kept. Returns the new board, or ok false with a reason.",
+      description: "Take one dish off tonight's menu, or put back one that was taken off. It cannot change dinner time or shelves: use website_set_dinner for those. Call it only when the visitor asks. The page shows them the change first. Returns the new board, or ok false with a reason.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -219,7 +240,7 @@ class SiteActions {
   static askCook() {
     return {
       name: "ask_cook",
-      description: "Ask one dish's own site whether it can bake at a temperature and then wait before dinner. Call it only when the visitor wants that answer, for a dish whose can_be_asked is true. The page shows the visitor the site and the exact question first, unless they already allowed that site. Returns the site's answer (yes, counter or no, with the temperature, minutes and longest wait it offers) and puts it on the board. ok false means the visitor said no or the site did not answer.",
+      description: "Ask one dish's own site whether it can bake at a temperature and then wait before dinner. Call it only when the visitor wants that answer. Not for a dish whose site has no agent. The page asks the visitor first if they have not allowed that site. Returns the site's answer (yes, counter or no, with the setting it offers) and puts it on the board. ok false means the visitor said no or the site gave no usable answer.",
       // It asks another site, so it can take the visitor's time to allow it.
       effect: "write",
       timeoutMs: 180000,
@@ -229,11 +250,12 @@ class SiteActions {
         required: ["dish", "temp_c", "rest_min"],
         properties: {
           dish: DISH_FIELD,
-          temp_c: { type: "integer", minimum: 100, maximum: 260, description: "Oven temperature to ask about, in Celsius." },
+          temp_c: { type: "integer", minimum: 100, maximum: 260, description: "Oven temperature to ask about, in °C." },
           rest_min: { type: "integer", minimum: 0, maximum: 180, description: "Minutes it would wait between oven and table. 0 for none." },
         },
       },
-      execute: (args) => SiteActions.settle(board.askCook({ dish: args.dish, temp_c: args.temp_c, rest_min: args.rest_min })),
+      // The signal tells the board when the runtime has given up on this call.
+      execute: (args, { signal } = {}) => SiteActions.settle(board.askCook({ dish: args.dish, temp_c: args.temp_c, rest_min: args.rest_min }, { signal })),
     };
   }
 
@@ -243,11 +265,11 @@ class SiteActions {
   static makePlan() {
     return {
       name: "make_plan",
-      description: "Make the whole plan, exactly as the page's \"Ask the cooks\" button does: ask the recipe sites only the questions that matter, then place every dish that fits. Call it once, only when the visitor wants a plan or wants a clash solved. The page shows the visitor the sites and questions first. Returns the new board with the plan and what each site said.",
+      description: "Make the whole plan, exactly as the page's \"Ask the cooks\" button does: ask the recipe sites only the questions that matter, then place every dish that fits. Call it once, only when the visitor wants a plan or wants a clash solved. The page asks the visitor before it contacts a site they have not allowed. Returns the new board with the plan and what each site said.",
       effect: "write",
       timeoutMs: 300000,
       inputSchema: NO_INPUT,
-      execute: () => SiteActions.settle(board.askAll()),
+      execute: (args, { signal } = {}) => SiteActions.settle(board.askAll({ signal })),
     };
   }
 

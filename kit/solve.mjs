@@ -3,7 +3,8 @@
  *
  * One cavity, one temperature at a time, `change_min` empty minutes between two
  * temperatures, at most `shelves` dishes at once. The solver only ever picks from the
- * options it is given. It never makes up a temperature or a time.
+ * options it is given. It never makes up a temperature or a time. Nothing here is about
+ * food: anything that holds one setting at a time, such as a kiln, can be planned.
  *
  * How the search works. Time is counted backwards from dinner, so a dish's `rest` is its
  * position. Every goal gets better (or stays equal) when a dish moves closer to dinner, so
@@ -220,14 +221,27 @@ function ribbon(placed) {
   return runs;
 }
 
+/** The whole numbers each field of a problem may hold. */
+const LIMITS = {
+  serve: [0, 2880, ' (minutes from midnight)'],
+  earliest: [0, 2880, ' (minutes from midnight)'],
+  shelves: [1, 12, ''],
+  change_min: [0, 240, ' (minutes)'],
+  step: [1, 60, ' (minutes)'],
+  temp_c: [1, 2000, ' (Celsius)'],
+  minutes: [1, 1440, ''],
+  rest_max_min: [0, 1440, ' (minutes)'],
+};
+
 /** Bad input gets a plain error, because other sites can call this through the bridge. */
-function checkProblem({ serve, shelves, earliest, change_min, step, items }) {
-  const whole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
-  if (!whole(serve, 0, 2880)) throw new TypeError('serve must be whole minutes from midnight');
-  if (!whole(earliest, 0, 2880)) throw new TypeError('earliest must be whole minutes from midnight');
-  if (!whole(shelves, 1, 12)) throw new TypeError('shelves must be a whole number from 1 to 12');
-  if (!whole(change_min, 0, 240)) throw new TypeError('change_min must be whole minutes');
-  if (!whole(step, 1, 60)) throw new TypeError('step must be whole minutes');
+function checkProblem({ items, ...oven }) {
+  const check = (source, field, where = '') => {
+    const [low, high, unit] = LIMITS[field];
+    const value = source?.[field];
+    if (Number.isInteger(value) && value >= low && value <= high) return;
+    throw new TypeError(`${where}${field} must be a whole number from ${low} to ${high}${unit}`);
+  };
+  for (const field of ['serve', 'earliest', 'shelves', 'change_min', 'step']) check(oven, field);
   if (!Array.isArray(items) || items.length > 12) throw new TypeError('items must be a list of at most 12 dishes');
   const ids = new Set();
   for (const item of items) {
@@ -235,10 +249,8 @@ function checkProblem({ serve, shelves, earliest, change_min, step, items }) {
     if (ids.has(item.id)) throw new TypeError(`two dishes share the id ${item.id}`);
     ids.add(item.id);
     if (!Array.isArray(item.options) || item.options.length > 40) throw new TypeError(`${item.id} needs a list of at most 40 options`);
-    for (const o of item.options) {
-      if (!o || !whole(o.temp_c, 1, 400) || !whole(o.minutes, 1, 1440) || !whole(o.rest_max_min, 0, 1440)) {
-        throw new TypeError(`${item.id} has an option without whole temp_c, minutes and rest_max_min`);
-      }
+    for (const option of item.options) {
+      for (const field of ['temp_c', 'minutes', 'rest_max_min']) check(option, field, `${item.id}: `);
     }
   }
 }

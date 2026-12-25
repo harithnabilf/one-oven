@@ -52,8 +52,8 @@ export function canThisBend({ temp_c, rest_min }) {
 /**
  * Describe both reads for the runtime.
  *
- * With shared true they also answer other sites, through the action bridge. Both return
- * only what this public page already shows, so any site may call them.
+ * With shared true they also answer other sites, through the action bridge. Any site may
+ * call them: they give no more than this page and its form give any reader.
  */
 export function recipeActions({ shared = false } = {}) {
   const policy = shared ? { availability: "bridge", callerOrigins: ["*"] } : {};
@@ -97,7 +97,7 @@ export function registerActions(actions) {
 
 /** bridge/bridge-actions.js: what agents on other sites can call. */
 export const BRIDGE_ACTIONS_JS = `// The reads this recipe shares with agents on other sites. They run in a hidden frame on
-// this site's origin and return only what the public page shows.
+// this site's origin and give no more than the page and its form give any reader.
 import { recipeActions } from "../recipe-actions.js";
 
 export function registerActions(actions) {
@@ -152,7 +152,7 @@ form.addEventListener("submit", (event) => {
   show(result.answer, result.says, result.offer);
 });
 
-// "Use" buttons copy a declared setting into the form.
+// When the author publishes the table of settings, each row has an Ask button.
 for (const button of document.querySelectorAll("[data-ask-temp]")) {
   button.addEventListener("click", () => {
     form.elements.temp_c.value = button.dataset.askTemp;
@@ -233,7 +233,7 @@ export const AGENT_CSS = `/* The "Ask this recipe" form and the assistant. Colou
 .ask-recipe :focus-visible, #assistant-panel > summary:focus-visible { outline: 3px solid var(--ra-ink); outline-offset: 2px; }
 #ask-recipe-answer { display: block; }
 #ask-recipe-answer:not(:empty) {
-  padding: 14px 16px; background: #fff; border-left: 6px solid var(--ra-primary); border-radius: 4px;
+  margin-bottom: 14px; padding: 14px 16px; background: #fff; border-left: 6px solid var(--ra-primary); border-radius: 4px;
 }
 #ask-recipe-answer[data-kind="no"], #ask-recipe-answer[data-kind="error"] { border-left-color: #a51616; }
 #ask-recipe-answer p { margin: 0; }

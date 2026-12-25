@@ -8,7 +8,7 @@ One Oven
 
 ## Tagline (200 characters at most)
 
-Five dishes, five recipe sites, one oven, dinner at seven. Each recipe's own agent says how far its dish can bend, and your browser fits them all in. Works with no AI key.
+Five dishes, five recipe sites, one oven, dinner at seven. Each recipe's own site says how far its dish can bend, and your browser fits them all in. Works with no AI key.
 
 ## Links
 
@@ -37,19 +37,19 @@ The answer exists. The person who wrote the tart recipe knows whether it survive
 
 ### What it does
 
-One Oven opens on a jammed oven: five dishes from five recipe sites, all as printed. Two of the five can be ready by 7:00.
+One Oven opens on a jammed oven: five dishes from five recipe sites, all as printed. They want three different temperatures at the same time. Two of the five can be ready by 7:00.
 
-Press **Ask the cooks**. A sheet shows which sites will be asked and the exact question. After you agree, each recipe's own site answers from its own origin. Some say yes. The carrots make a counter-offer: "Not with a 40 minute wait. I can do 180 for 55 minutes, and I can wait 20." The potato gratin comes from an ordinary recipe page with no agent, so it cannot move. Four questions later, all five fit.
+Press **Ask the cooks**. A sheet shows which sites will be asked and the exact question. After you agree, each recipe's own site answers from its own origin. Some say yes. The carrots make a counter-offer: "I cannot wait 40 minutes. I can do 180 for 55 minutes, and I can wait 20." The potato gratin comes from an ordinary recipe page with no agent, so it cannot move. Four questions later, all five fit.
 
 You also get what each dish gave up, a log of everything that left the page, and a fridge plan to print or add to a calendar. Change the dinner time, take out a shelf or drop a dish, and it plans again. If something does not fit, it says which dish.
 
-None of that needs an AI key. With your own key, three agents run in the browser and take requests in plain words, using the same functions as the buttons.
+None of that needs an AI key, and none of it uses a model: each site answers with its own code. With your own key, two agents run in the browser and take requests in plain words, using the same functions as the buttons.
 
 **Give your recipe an agent** is the second half. Paste a recipe page, say how far the dish bends, test it, and download a small static site with its own agent. Host it, add its address to the board, and the oven can ask it.
 
 ### How we built it
 
-- The agent networks follow the Open Agentic Web MVP Profile 0.3 and run on the organisers' browser runtime, unmodified, at commit `2775370b`. One Oven has a three-agent network. Four recipe sites each publish their own.
+- The agent networks follow the Open Agentic Web MVP Profile 0.3 and run on the organisers' browser runtime, unmodified, at commit `2775370b`. One Oven has a two-agent network. Four recipe sites each publish their own, and join when asked.
 - Six static sites on six origins. The recipe sites share two reads through the action bridge, `get_recipe` and `can_it_bend`. One Oven shares one, `plan_oven`, so other sites can use its planner.
 - An exact branch and bound solver, tested against brute force, places the dishes. A question chooser finds the one question most likely to improve the plan, asks it and plans again.
 - The planner may only use settings that a recipe site declared. No model and no formula ever makes up a baking time.
@@ -58,6 +58,7 @@ None of that needs an AI key. With your own key, three agents run in the browser
 
 ### Challenges we ran into
 
+- Being honest about asking. A reviewer pointed out that if every site published its table of settings, reading four files would give the same plan. That is true, and our evaluation says it. So sites made with our kit keep the table off the public files by default, and asking stays useful for sites that answer from a server and for open questions.
 - Making the sites matter. Our first review of the idea asked why the recipe sites could not be plain data files. So each site answers one question at a time, can make a counter-offer, and never sees your dinner time or your other dishes.
 - The official checker failed our four recipe sites at first, because their chat was folded away. We fixed that and kept the checker's full report in the repo.
 - Asking few questions. Asking about every temperature at four waits took 57 questions per dinner in our test. One Oven asked 6.5 and did almost as well.
@@ -79,3 +80,9 @@ Real recipe authors, whose settings come from a real kitchen. The five sites her
 ### Built with AI
 
 Solo entry by Harith Nabil, a Year 1 Software Engineering undergraduate at UKM, the National University of Malaysia. The code, sample recipes, drawings and text were written with Claude Code and AI agents during the event. The voice in the video is Harith's own. Third-party parts: the organisers' runtime (Apache-2.0) and the Archivo font (OFL).
+
+## Row for docs/agentic_websites.md (step 11 in STATUS.md)
+
+```text
+|https://one-oven.SUBDOMAIN.workers.dev/|One Oven| Five dishes from five recipe sites need one oven. Each recipe's own site says how far its dish can bend, after a permission sheet, and an exact planner in the browser gets them all ready for dinner. No key needed. Callable by peers: its bridge shares `plan_oven`, a planner for anything that holds one setting at a time. Includes a tool that gives any recipe page its own agent site.| - | [Link](https://one-oven.SUBDOMAIN.workers.dev/one_oven)|
+```
