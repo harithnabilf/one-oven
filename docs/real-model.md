@@ -9,7 +9,7 @@
 
 A free hosted model can also be busy. The one that the **Connect with OpenRouter** button picks refused all three requests we sent it.
 
-In both tests **we had tuned the wording on these same six messages**, so expect worse on other questions. The buttons on the page do not use a model, so none of this affects them.
+**We had tuned the wording on the six messages of the small model's test**, and the hosted test uses the same six with two of them slightly reworded, so expect worse on other questions. The buttons on the page do not use a model, so none of this affects them.
 
 ## The hosted model
 

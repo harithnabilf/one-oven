@@ -167,7 +167,9 @@ function renderCaption(state, plan, time) {
   if (moreShelves(state, plan) && !state.exhausted) {
     const again = Object.assign(el("button", "caption-ask", "ask the cooks again"), { type: "button" });
     again.addEventListener("click", askTheCooks);
-    node.append(" Or ", again, ".");
+    const end = el("span", "caption-end"); // keeps the full stop on the button's line
+    end.append(again, ".");
+    node.append(" Or ", end);
   }
   if (finished) announce(`${text} ${answers ? `${Word(answers)} ${plural(answers, "answer is", "answers are")} listed below.` : ""}`.trim());
   else if (spokenText !== null && spokenText !== text) announce(text);

@@ -240,6 +240,7 @@ h1 {
 
 .caption { min-height: clamp(44px, 3.3vw, 62px); padding: clamp(9px, .85vw, 16px) 6px; font-size: clamp(16px, 1.2vw, 23px); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .caption b { font-weight: 800; }
+.caption-end { white-space: nowrap; }
 .caption-ask { padding: 0; border: 0; line-height: inherit; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .answered { max-width: 40ch; padding-right: 6px; font-size: clamp(14.5px, .84vw, 16px); line-height: 1.3; color: var(--ink-soft); text-align: right; text-wrap: balance; }
 @media (min-width: 1700px) { .answered { max-width: none; } }

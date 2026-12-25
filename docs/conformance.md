@@ -3,7 +3,7 @@
 Written by `node scripts/conformance.mjs --live harithnabilf`. Every status and message below is the output of the official checker, not ours.
 
 - Checker: [conformance/check_site.mjs](https://github.com/cognizant-ai-labs/agentic-web/tree/2775370b561495317472a1edaf879d1dbf28f353/conformance), version 1.0.0, at commit `2775370b561495317472a1edaf879d1dbf28f353`.
-- Run: 2026-12-25T16:27:32.280Z, Chrome `Chrome/159.0.8154.113`, Node v24.19.0, as the current user.
+- Run: 2026-12-25T16:40:58.334Z, Chrome `Chrome/159.0.8154.113`, Node v24.19.0, as the current user.
 - Sites: the deployed sites, over https.
 - Model: the checker plays the model from a script (`--scripted-only`). **No real model was called**, because no key was set. Set `CONFORMANCE_OTARI_API_KEY` and run it again to add that one request.
 - Official files in `vendor/agentify-website`: 60 compared with the pinned commit, all identical.
@@ -81,7 +81,7 @@ Result: PASS. The files and the page meet the Stage 1 criteria. The check skippe
 | PASS | N12 network.coded_tools: Coded tools come with a declared bundle | §2.2, §5 | No coded tools. |
 | PASS | F1 files.secrets: No API key in the public files | §4 | No API key found in the 3 files read. |
 | PASS | R1 runtime.reference: How the reference runtime would run the network | not a spec rule | The reference runtime loads it and starts at the front agent. |
-| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with its generic search. INFO: The check typed its key in the key field its search found, as a visitor would. |
+| PASS | P1 page.runs: The page runs its published network on a model | §3, §6 | The page made 5 model requests for api.otari.ai with the instructions of recipe_author, and it ran the tool the check asked for. The check's script stood in for the model. INFO: The check drove the page with the reference runtime's layout. INFO: The check typed its key in the AI model settings, as a visitor would. |
 | INFO | P2 page.model: A real model accepts the page's request | §3, §6 | The check skipped the real model request (--scripted-only), so it didn't confirm that a real model accepts the page's requests. |
 | PASS | P3 page.grounded: The agents call a grounded capability | §6 | website_get_recipe was offered to recipe_author, called, and its result came back. |
 | INFO | P4 page.asks: The page asks before an action marked irreversible | §3.1 | No action an agent can call is marked irreversible, so none needed a question. |
