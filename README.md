@@ -113,4 +113,4 @@ If you fork this, put your repository's address in `sites.config.json` first, so
 
 ## Made by
 
-Harith Nabil, a Year 1 Software Engineering undergraduate at UKM (National University of Malaysia), working solo. The code, recipes, drawings and text were written with Claude Code and AI agents during the event, from 25 December 2026. MIT licence, except for third-party and adapted parts, which are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+Harith Nabil, a Year 1 Software Engineering undergraduate at UKM (National University of Malaysia), working solo. Created during the event, from 25 December 2026. MIT licence, except for third-party and adapted parts, which are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
