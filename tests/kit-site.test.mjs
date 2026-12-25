@@ -320,10 +320,12 @@ test("zip writes a file that other tools can open", () => {
   assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
   const file = path.join(temp, "t.zip");
   writeFileSync(file, zip(new Map([["a.txt", "hello"], ["b/ü.bin", new Uint8Array([0, 255, 7])], ["empty.txt", ""]])));
-  const python = spawnSync("python3", ["-I", "-c", "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip(), z.namelist(), z.read('a.txt'), list(z.read('b/ü.bin')))", file], { encoding: "utf8" });
-  if (python.error) return; // No Python here: the CRC check above still ran.
-  assert.equal(python.stdout.trim(), "None ['a.txt', 'b/ü.bin', 'empty.txt'] b'hello' [0, 255, 7]", python.stderr);
   for (const name of ["../x", "/x", "a//b", "a\\b", ""]) assert.throws(() => zip(new Map([[name, ""]])), /safe path/);
+  // On Windows "python3" can be a stand-in that only opens the Store, so ask each name for its version first.
+  const python = ["python3", "python", "py"].find((name) => /^Python 3/.test(spawnSync(name, ["--version"], { encoding: "utf8" }).stdout ?? ""));
+  if (!python) return; // No Python here: the CRC check above still ran.
+  const read = spawnSync(python, ["-I", "-X", "utf8", "-c", "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip(), z.namelist(), z.read('a.txt'), list(z.read('b/ü.bin')))", file], { encoding: "utf8" });
+  assert.equal(read.stdout.trim(), "None ['a.txt', 'b/ü.bin', 'empty.txt'] b'hello' [0, 255, 7]", read.stderr);
 });
 
 test("the command line turns a bare JSON-LD file into a site that passes the official check", () => {

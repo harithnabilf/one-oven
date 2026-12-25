@@ -6,6 +6,8 @@ With the sample dinner, 2 of 5 dishes fit from the printed recipes. After four s
 
 ![The oven after asking: five dishes at 180 degrees, all ready by 7:00](submission/screenshot-2-after.png)
 
+Video: VIDEO_URL
+
 ## Run it
 
 ```bash
@@ -84,7 +86,15 @@ On 400 random dinners, each a mix of sample and synthetic recipes (63% synthetic
 
 ## Put it online
 
-`node scripts/deploy.mjs SUBDOMAIN` builds for `workers.dev` addresses and deploys six Cloudflare Workers with static files only. The steps are in [STATUS.md](STATUS.md). Each recipe site needs its own origin, so one GitHub Pages site is not enough.
+You need a free Cloudflare account and the name of its `workers.dev` subdomain. Each recipe site needs its own origin, so one GitHub Pages site is not enough. These commands build for the live addresses and deploy six Workers with static files only: the oven and five recipe sites.
+
+```bash
+npx wrangler@4.177.0 login
+node scripts/deploy.mjs SUBDOMAIN --dry-run
+node scripts/deploy.mjs SUBDOMAIN
+```
+
+If you fork this, put your repository's address in `sites.config.json` first, so the pages link to it. `node scripts/conformance.mjs --live SUBDOMAIN` then runs the organisers' check on your deployed sites.
 
 ## Files
 

@@ -4,3 +4,6 @@ dist-live/
 .cache/
 *.log
 .DS_Store
+submission/FORM.md
+submission/video.mp4
+submission/video.new.mp4
