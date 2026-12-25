@@ -3,7 +3,7 @@
 Written by `node scripts/conformance.mjs`. Every status and message below is the output of the official checker, not ours.
 
 - Checker: [conformance/check_site.mjs](https://github.com/cognizant-ai-labs/agentic-web/tree/2775370b561495317472a1edaf879d1dbf28f353/conformance), version 1.0.0, at commit `2775370b561495317472a1edaf879d1dbf28f353`.
-- Run: 2026-12-25T09:13:05.884Z, Chrome `Chrome/159.0.8154.112`, Node v22.24.0, as nobody, since Chrome's sandbox refuses root.
+- Run: 2026-12-25T10:24:41.406Z, Chrome `Chrome/159.0.8154.112`, Node v22.24.0, as nobody, since Chrome's sandbox refuses root.
 - Sites: built by `scripts/build.mjs` and served on this computer, one origin each. This run does not test https hosting. After deploying, run it again with `--live`.
 - Model: the checker plays the model from a script (`--scripted-only`). **No real model was called**, because no key was set. Set `CONFORMANCE_OTARI_API_KEY` and run it again to add that one request.
 - Official files in `vendor/agentify-website`: 60 compared with the pinned commit, all identical.

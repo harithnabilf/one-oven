@@ -170,6 +170,11 @@
 #agent-app .ns-msg { overflow-wrap: break-word; line-height: 1.5; }
 #agent-app .ns-msg.bot.ns-private-note { background: #eef6f1; }
 #agent-app .ns-msg a { color: #14201b; }
+/* Where the answer above it came from. The page writes this line, not the model, so it
+   stands outside the bubble, on the glass. The pilot light is lit when a site was asked. */
+#agent-app .assistant-source { position: relative; align-self: flex-start; max-width: 85%; margin: -2px 0 6px; padding: 0 0 0 22px; color: #eaf6ef; font-size: 0.875rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+#agent-app .assistant-source::before { content: ""; position: absolute; left: 4px; top: 0.35em; width: 9px; height: 9px; border: 1.5px solid #eaf6ef; border-radius: 50%; }
+#agent-app .assistant-source.is-asked::before { background: #eaf6ef; }
 #agent-app .ns-inputbar { border-top: var(--rim); background: var(--mint); }
 #agent-app .ns-inputbar input { padding: 11px 12px; border: 2px solid var(--ink); border-radius: 10px; background: #ffffff; color: var(--ink); font-size: 1rem; }
 #agent-app .ns-inputbar button { min-height: 46px; border-radius: 10px; font-weight: 700; }

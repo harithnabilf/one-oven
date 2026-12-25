@@ -25,6 +25,10 @@ const optionOf = ({ temp_c, minutes, rest_max_min }, printed) => ({ temp_c, minu
 const same = (a, b) => a.temp_c === b.temp_c && a.minutes === b.minutes && a.rest_max_min === b.rest_max_min;
 const plainName = text => String(text).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const BUSY = "The cooks are answering. Wait for the plan.";
+const whyNotQuestion = ({ temp_c, rest_min }) => {
+  if (!Number.isInteger(temp_c) || temp_c < 100 || temp_c > 260) return "Ask for a temperature from 100 to 260 °C.";
+  return Number.isInteger(rest_min) && rest_min >= 0 && rest_min <= 180 ? null : "Ask for a wait of 0 to 180 minutes.";
+};
 
 export class Board extends EventTarget {
   constructor({ partners = new Partners() } = {}) {
@@ -206,9 +210,9 @@ export class Board extends EventTarget {
     const site = this.site(dish);
     if (!site) return no(`There is no dish called "${dish}" on this board.`);
     if (!site.network_url) return no(`${site.site} has no agent. Its dish stays as printed.`);
-    if (!Number.isInteger(temp_c) || temp_c < 100 || temp_c > 260) return no("Ask for a temperature from 100 to 260 °C.");
-    if (!Number.isInteger(rest_min) || rest_min < 0 || rest_min > 180) return no("Ask for a wait of 0 to 180 minutes.");
     const question = { temp_c, rest_min };
+    const reason = whyNotQuestion(question);
+    if (reason) return no(reason);
     const known = this.transcript.findLast(line => line.id === site.dish && line.question.temp_c === temp_c && line.question.rest_min === rest_min);
     if (known) return { ok: true, answer: copy(known.answer), ready: this.plan.placed.length }; // asked before, so nothing is sent again
     this.busy = true;
@@ -236,6 +240,11 @@ export class Board extends EventTarget {
       this.#tell();
       throw error;
     }
+    this.#take(site, question, answer);
+    return answer;
+  }
+
+  #take(site, question, answer) {
     this.asked = true;
     delete this.silent[site.dish];
     this.#learn(site, answer);
@@ -243,7 +252,18 @@ export class Board extends EventTarget {
     this.transcript.push(line);
     this.#changed();
     line.placed_after = this.plan.placed.length;
-    return answer;
+  }
+
+  /**
+   * Take in an answer a recipe site gave through its own agent in the chat. Only for what
+   * readAnswer() returned: nothing else may teach the board a setting.
+   */
+  hear(answer) {
+    const site = this.site(answer.dish);
+    const { temp_c, rest_min } = answer.asked;
+    if (!site || whyNotQuestion({ temp_c, rest_min })) return false;
+    this.#take(site, { temp_c, rest_min }, answer);
+    return true;
   }
 
   /** Ask the recipes, one useful question at a time, until dinner fits. */

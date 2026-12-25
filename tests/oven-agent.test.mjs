@@ -483,8 +483,85 @@ test("what the agents ask a recipe site is listed on the page, with what came ba
     ["assistant", "Allium House", allium.origin, 'can_it_bend {"temp_c":180,"rest_min":30}', "yes: 180 °C for 45 min, waits up to 40"],
   ]);
   assert.ok(changes >= list.length);
+  // The answer about 180 °C is on the board too, as if the page had asked.
+  const tart = board.state().dishes.find((dish) => dish.id === "onion-tart");
+  assert.equal(tart.status, "asked");
+  assert.deepEqual(tart.offers.map(({ temp_c, minutes, rest_max_min }) => [temp_c, minutes, rest_max_min]), [[180, 45, 40]]);
+  assert.match(engine.actions.entries.get(`${OVEN}/one_oven#get_board`).execute().dishes["onion-tart"].its_site, /^offers 180 °C 45 min/);
   // The agents read the same list.
   assert.match(engine.actions.entries.get(`${OVEN}/one_oven#get_board`).execute().left_this_page, /^questions: \d to Allium House/);
+});
+
+test("only a checked can_it_bend answer from a site's agent teaches the board a setting", () => {
+  const args = { temp_c: 180, rest_min: 30 };
+  const good = { dish: "onion-tart", answer: "yes", offer: { temp_c: 180, minutes: 45, rest_max_min: 40 }, says: "Yes." };
+  const offers = () => board.state().dishes.find((dish) => dish.id === "onion-tart").offers.length;
+  for (const [name, input, reply] of [
+    ["can_it_bend", args, { ...good, offer: { ...good.offer, temp_c: 150 } }],
+    ["can_it_bend", args, { ...good, dish: "apple-crumble" }],
+    ["can_it_bend", args, "Yes, 180 is fine."],
+    ["can_it_bend", { temp_c: 180, rest_min: -5 }, good],
+    ["get_recipe", {}, good],
+  ]) {
+    AssistantMount.takeReply(allium.origin, name, input, reply);
+    assert.deepEqual([offers(), board.state().transcript.length], [0, 0], JSON.stringify([name, input, reply]));
+  }
+  AssistantMount.takeReply(allium.origin, "can_it_bend", args, good);
+  assert.deepEqual([offers(), board.state().transcript.length], [1, 1]);
+});
+
+test("under each answer the page itself says which recipe sites were asked, whatever the model says", async () => {
+  const engine = await engineFor();
+  const lines = [];
+  const showSource = AssistantMount.showSource;
+  AssistantMount.showSource = (source) => lines.push(source);
+  AssistantMount.recordContacts(engine);
+  AssistantMount.nameSources(engine);
+  const say = async (steps) => {
+    script = [...steps];
+    await engine.run("A question.");
+    return lines.at(-1).text;
+  };
+  const none = "No recipe site was asked for this answer. Check it against the recipe page.";
+  try {
+    // An invented answer, and a model that writes the page's own line itself.
+    assert.equal(await say([{ text: "Warm Spoon kitchen says: 400g of apples and 200g of butter." }]), `${none} Warm Spoon was not asked.`);
+    assert.equal(await say([{ text: "Oats and apples.\n\nAsked for this answer: Warm Spoon." }]), `${none} Warm Spoon was not asked.`);
+    assert.equal(await say([{ text: "Both the Crust and Crumb and allium_house_kitchen say yes, and so does the Card Box." }]), `${none} Crust & Crumb and Allium House were not asked. The Card Box has no agent to ask.`);
+    assert.equal(await say([{ text: "I cannot control a real oven." }]), none);
+    assert.ok(lines.every(({ asked }) => asked === false));
+    assert.equal(log.requests.filter(({ url }) => !url.startsWith(OVEN) && !url.startsWith(ROUTER)).length, 0);
+    // Only the board was read.
+    assert.equal(await say([{ tool: "website_get_board" }, { text: "Two dishes fit." }]), "Read from the oven above. No recipe site was asked.");
+    assert.equal(await say([{ tool: "website_get_board" }, { text: "Ask Rootbound." }]), "Read from the oven above. Rootbound was not asked.");
+    // A refusal shows the agent no board.
+    assert.equal(await say([{ tool: "website_set_dish", args: { dish: "onion-tart", on: true } }, { text: "It is on already." }]), none);
+    const ask = { tool: "warm_spoon_kitchen", args: { request: "What goes in?" } };
+    // Its agent replied without reading the recipe: the model spoke, not the site. The
+    // second time its files are here already, so nothing leaves the page at all.
+    const guess = [ask, { text: "Probably apples." }, { text: "Warm Spoon says apples." }];
+    assert.equal(await say(guess), "Warm Spoon was contacted, but no recipe or answer came back.");
+    assert.equal(await say(guess), `${none} Warm Spoon was not asked.`);
+    // Its agent read the recipe.
+    assert.equal(await say([ask, { tool: "website_get_recipe" }, { text: "Apples." }, { text: "Apples, says Warm Spoon." }]), "Asked for this answer: Warm Spoon.");
+    assert.equal(lines.at(-1).asked, true);
+    // The page's own question to a site, through the other agent.
+    const cook = [{ tool: "timekeeper", args: { request: "Tart at 180, wait 30." } }, { tool: "website_ask_cook", args: { dish: "onion-tart", temp_c: 180, rest_min: 30 } }, { text: "Yes." }, { text: "Allium House says yes." }];
+    assert.equal(await say(cook), "Asked for this answer: Allium House.");
+    // The same question again: nothing is sent, and the answer is on the board.
+    assert.equal(await say(cook), "Read from the oven above. No recipe site was asked.");
+    // A round the visitor started is theirs, not this answer's.
+    board.startOver();
+    let round;
+    const start = () => { round = board.askAll(); return { tool: "website_get_board" }; };
+    assert.match(await say([start, { text: "Rootbound is being asked." }]), /^Read from the oven above\./);
+    await round;
+    const plan = [{ tool: "timekeeper", args: { request: "Plan." } }, { tool: "website_make_plan" }, { text: "All fit." }, { text: "All fit." }];
+    board.startOver();
+    assert.equal(await say(plan), "Asked for this answer: Allium House, Rootbound, Crust & Crumb and Warm Spoon.");
+  } finally {
+    AssistantMount.showSource = showSource;
+  }
 });
 
 test("a recipe site's agent that cannot be used is named, with a reason in this page's own words", async () => {
@@ -539,7 +616,14 @@ test("ask_cook tells the agent the site's answer in short, with units, a note an
   // A call the runtime gave up on is stopped here too.
   board.startOver();
   const first = await run("get_board");
-  assert.equal(first.clash, "one oven heat at a time, but the printed recipes want 180 °C for apple-crumble, potato-gratin; 200 °C for onion-tart, roast-roots; 220 °C for pull-apart-rolls");
+  assert.equal(first.clash, "one oven heat at a time. The printed recipes want 180 °C: apple-crumble, potato-gratin; 200 °C: onion-tart, roast-roots; 220 °C: pull-apart-rolls. Dishes at the same heat can bake together. Dishes at different heats clash");
+  assert.deepEqual([first.fit, first.do_not_fit], ["roast-roots, onion-tart", "pull-apart-rolls, apple-crumble, potato-gratin"]);
+  assert.equal(first.plan_from, "printed recipes only, no site asked yet");
+  // The hint names each agent's own tool, and goes once no question could help.
+  assert.match(first.next, /the host calls timekeeper now, and timekeeper calls website_make_plan now$/);
+  assert.equal(Object.keys(first).at(-1), "next", "a small model follows what it read last");
+  assert.equal(first.dishes["onion-tart"].plan, "in the oven 18:25 to 19:00 at 200 °C, shelf 2");
+  assert.equal(planned.next, undefined);
   // A small model reads the board in every turn: about four characters to a token.
   assert.ok(JSON.stringify(first).length < 2000, `the board is ${JSON.stringify(first).length} characters`);
   board.partners.askVisitor = async () => [];

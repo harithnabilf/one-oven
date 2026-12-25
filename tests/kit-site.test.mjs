@@ -217,6 +217,15 @@ test("the build passes the official network check for every agent site", () => {
   }
 });
 
+test("a recipe agent copies its link from the result and never builds one", () => {
+  for (const id of AGENT_BLOGS) {
+    const folder = path.join(built.dist, id);
+    const file = readdirSync(folder).find((name) => name.endsWith("_kitchen.network.json"));
+    const { tools } = JSON.parse(readFileSync(path.join(folder, file), "utf8"));
+    assert.match(tools[0].instructions, /result's url field, copied exactly/, id);
+  }
+});
+
 test("no origin token is left in any built text file, and the Card Box has no agent files", () => {
   for (const site of built.sites) {
     for (const file of readdirSync(path.join(built.dist, site.id), { recursive: true })) {

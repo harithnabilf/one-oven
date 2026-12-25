@@ -67,7 +67,7 @@ To change something after deploying, edit it and run step 4 again.
 
 ## Tested
 
-- `npm test`: 93 tests pass on Node 22.24. They run the official runtime with a scripted model.
+- `npm test`: 97 tests pass on Node 22.24. They run the official runtime with a scripted model.
 - `npm run e2e`: nine checks pass in Chromium, including that no recipe site is contacted before permission, and that a downloaded site joins the board.
 - `npm run conformance`: the organisers' Stage 1 check gives five PASS, on local http with its scripted model.
 - `node scripts/deploy.mjs rehearsal --dry-run`: Cloudflare's tool accepts all six sites. The whole flow also ran on its local asset server.
@@ -76,7 +76,7 @@ To change something after deploying, edit it and run step 4 again.
 ## Not tested
 
 - The sites on real https addresses.
-- A hosted model or a real request to Otari. A small open model got 3 of 12 runs fully right: see `docs/real-model.md`.
+- A hosted model or a real request to Otari. A small open model got 6 of 12 runs fully right: see `docs/real-model.md`. Asking the chat for a whole dinner worked in one of two runs, so in a live demo use the **Ask the cooks** button for that.
 - Windows, macOS, Firefox and Safari.
 - `add-voice` with a real voice recording. It was tested with generated noise, on Linux. `add-voice.bat` has not been run at all.
 - Nobody has cooked the recipes or used the page for a real dinner.

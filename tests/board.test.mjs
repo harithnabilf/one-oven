@@ -155,6 +155,21 @@ test("askCook gives the known answer without sending the question again", async 
   assert.equal(partners.questions.length, 1);
 });
 
+test("an answer a site gave in the chat is on the board, and is not asked for again", async () => {
+  const { board, partners } = fakeBoard();
+  const question = { temp_c: 180, rest_min: 30 };
+  const site = board.site("onion-tart");
+  const answer = readAnswer(canItBend(flexOf("onion-tart"), question), site, question);
+  assert.equal(board.hear(answer), true);
+  const tart = dishIn(board.state(), "onion-tart");
+  assert.deepEqual([tart.status, tart.offers.length, board.state().ready], ["asked", 1, 3]);
+  assert.deepEqual((await board.askCook({ dish: "onion-tart", ...question })).answer, answer);
+  assert.deepEqual(partners.questions, []);
+  assert.equal(board.hear({ ...answer, dish: "no-such-dish" }), false);
+  assert.equal(board.hear({ ...answer, asked: { temp_c: 180, rest_min: "30" } }), false);
+  assert.equal(board.state().transcript.length, 1);
+});
+
 // --------------------------------------------------------------- 2. what the state says
 
 test("a site that was not allowed says so, and never looks as if it was not needed", async () => {

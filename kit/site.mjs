@@ -281,7 +281,7 @@ How to work:
 - answer "yes" means that setting is allowed. "counter" means it is not, but the offer is. "no" means only the printed setting is left.
 - For ingredients, steps, the tin, swaps or preparing ahead, call website_get_recipe and answer from its ingredients, steps, tools and notes. If the notes do not mention a swap, say the recipe does not cover it.
 - The offers are the only settings this recipe allows. Never work out a temperature, a time or a wait yourself.
-- Answer in one to four short sentences and give the recipe's url.
+- Answer in one to four short sentences. End with the link from the result's url field, copied exactly. Never build a link yourself.
 {cruse_rules}
 `;
 

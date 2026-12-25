@@ -33,6 +33,12 @@ class SiteActions {
   };
 
   /**
+   * What the board tells the agents to do while a round of questions could still help. Both
+   * agents read the board, so the line names each one's own tool.
+   */
+  static NEXT = "more dishes could fit. If the visitor asked to get dinner ready or make dishes fit, do not answer yet: the host calls timekeeper now, and timekeeper calls website_make_plan now";
+
+  /**
    * Register every action with the runtime.
    *
    * :param actions: The runtime registry facade with a register(definition) method.
@@ -61,9 +67,11 @@ class SiteActions {
    * only settings its own site has declared. A small model on the visitor's computer may
    * read this in every turn, so nothing is said twice and empty facts are left out.
    *
+   * :param planned: True right after the whole plan was made, when there is nothing to
+   *     do next.
    * :return: Plain JSON data.
    */
-  static readBoard() {
+  static readBoard({ planned = false } = {}) {
     const state = board.state();
     const plan = state.plan || state.before;
     const dishes = {};
@@ -75,13 +83,29 @@ class SiteActions {
       shelves: state.shelves,
       units: "waits are minutes from oven to table",
       ready: `${state.ready} of ${state.total} dishes on time`,
-      plan_from: state.plan ? "printed recipes and site offers" : "printed recipes only, no plan made yet",
+      ...(plan.placed.length ? { fit: plan.placed.map((entry) => entry.id).join(", ") } : {}),
+      ...(plan.left_out.length ? { do_not_fit: plan.left_out.join(", ") } : {}),
+      plan_from: state.plan ? "printed recipes and site offers" : "printed recipes only, no site asked yet",
       ...(plan.left_out.length ? { clash: SiteActions.readClash(state.jam) } : {}),
       ...(state.fix ? { fix: `${state.fix.shelves} shelves would fit ${state.fix.placed} of ${state.total}` } : {}),
       ...(state.exhausted ? { more_questions: "none would help" } : {}),
       dishes: dishes,
       left_this_page: SiteActions.readContacts(state.left_page),
+      // Last, because a small model follows what it read last.
+      ...(!planned && SiteActions.canAskMore(state, plan) ? { next: SiteActions.NEXT } : {}),
     };
+  }
+
+  /**
+   * Tell whether a round of questions could still fit another dish in.
+   *
+   * :param state: The board's state.
+   * :param plan: The plan now.
+   * :return: True when a dish is left out and a site that can be asked was not asked yet.
+   */
+  static canAskMore(state, plan) {
+    return plan.left_out.length > 0 && !state.exhausted
+      && state.dishes.some((dish) => dish.on && dish.askable && dish.status === "unasked");
   }
 
   /**
@@ -96,7 +120,7 @@ class SiteActions {
     const offers = dish.offers.map((offer) => `${SiteActions.setting(offer)}${offer.note ? ` ("${offer.note}")` : ""}`);
     const place = item
       // The solver counts shelves from 0, and a cook from 1.
-      ? `${item.option.temp_c} °C ${item.in} to ${item.out}, shelf ${item.shelf + 1}${item.rest ? `, waits ${item.rest}` : ""}`
+      ? `in the oven ${item.in} to ${item.out} at ${item.option.temp_c} °C, shelf ${item.shelf + 1}${item.rest ? `, waits ${item.rest}` : ""}`
       : "does not fit";
     return {
       name: dish.name,
@@ -120,8 +144,8 @@ class SiteActions {
     for (const { id, option } of jammed) {
       byHeat.set(option.temp_c, [...(byHeat.get(option.temp_c) || []), id]);
     }
-    const heats = [...byHeat].sort(([a], [b]) => a - b).map(([temp, ids]) => `${temp} °C for ${ids.join(", ")}`);
-    return heats.length > 1 ? `one oven heat at a time, but the printed recipes want ${heats.join("; ")}` : `not enough shelves for ${heats[0]}`;
+    const heats = [...byHeat].sort(([a], [b]) => a - b).map(([temp, ids]) => `${temp} °C: ${ids.join(", ")}`);
+    return heats.length > 1 ? `one oven heat at a time. The printed recipes want ${heats.join("; ")}. Dishes at the same heat can bake together. Dishes at different heats clash` : `not enough shelves at ${heats[0]}`;
   }
 
   /**
@@ -159,14 +183,15 @@ class SiteActions {
    * Wait for one of the board's operations, then give the action's result.
    *
    * :param operation: The operation's result, or a promise of it.
+   * :param reading: Options for readBoard().
    * :return: A promise of the refusal unchanged, or ok with the new board.
    */
-  static async settle(operation) {
+  static async settle(operation, reading = {}) {
     const result = await operation;
     if (!result?.ok) {
       return { ok: false, reason: result?.reason || "The page refused, and nothing changed." };
     }
-    return { ok: true, ...(result.answer ? { answer: SiteActions.readAnswer(result.answer) } : {}), board: SiteActions.readBoard() };
+    return { ok: true, ...(result.answer ? { answer: SiteActions.readAnswer(result.answer) } : {}), board: SiteActions.readBoard(reading) };
   }
 
   /**
@@ -175,10 +200,10 @@ class SiteActions {
   static getBoard() {
     return {
       name: "get_board",
-      description: "Read the oven on this page: dinner time, shelves, which dishes clash, and each dish with its site, link, printed setting, what its site said, and its place in the plan. Changes nothing. Call it in each turn, before you answer about the plan or a dish: the visitor can also use the page.",
+      description: "Read the oven on this page: dinner time, shelves, which dishes clash, and each dish with its site, link, printed setting, what its site said, and its place in the plan. Changes nothing, asks nobody and does not get dinner ready. Call it before you answer a question about the plan or a dish: the visitor can also use the page.",
       effect: "read",
       inputSchema: NO_INPUT,
-      execute: SiteActions.readBoard,
+      execute: () => SiteActions.readBoard(),
     };
   }
 
@@ -269,7 +294,7 @@ class SiteActions {
       effect: "write",
       timeoutMs: 300000,
       inputSchema: NO_INPUT,
-      execute: (args, { signal } = {}) => SiteActions.settle(board.askAll({ signal })),
+      execute: (args, { signal } = {}) => SiteActions.settle(board.askAll({ signal }), { planned: true }),
     };
   }
 

@@ -16,7 +16,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key.
    */
-  static GREETING = "Tell me in your own words what has to be ready, and when. I can change dinner time, shelves and dishes, get the recipe sites asked, and put a question about one recipe to its own site. You choose which sites can be asked, and every question is listed on this page.";
+  static GREETING = "Tell me in your own words what has to be ready, and when. I can change dinner time, shelves and dishes, get the recipe sites asked, and put a question about one recipe to its own site. You choose which sites can be asked, and every question is listed on this page. An AI can make things up, so under each answer this page says which sites were really asked.";
 
   /**
    * The first chat message while there is no key.
@@ -83,6 +83,7 @@ export class AssistantMount {
       AssistantMount.previewWrites(booted.engine);
       AssistantMount.recordContacts(booted.engine);
       AssistantMount.explainRefusals(booted.engine);
+      AssistantMount.nameSources(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey ? AssistantMount.STATUS.needsKey : AssistantMount.STATUS.ready;
       if (needsKey) {
@@ -279,7 +280,9 @@ export class AssistantMount {
       if (detail.phase === "start") {
         const origin = new URL(detail.url, `${new URL(pageOrigin).protocol}//${detail.peerOrigin}/`).origin;
         if (origin !== pageOrigin) {
-          opened.set(detail.id, partners.note(AssistantMount.partnerAt(origin), "assistant", "Opened its public agent files"));
+          const entry = partners.note(AssistantMount.partnerAt(origin), "assistant", "Opened its public agent files");
+          opened.set(detail.id, entry);
+          AssistantMount.turn?.contacts.push(entry);
         }
       } else if (detail.phase === "end" && opened.has(detail.id)) {
         const entry = opened.get(detail.id);
@@ -301,9 +304,10 @@ export class AssistantMount {
       return register(scope, definition, async (args, context) => {
         const partner = AssistantMount.partnerAt(origin);
         const entry = partners.note(partner, "assistant", `${definition.name} ${JSON.stringify(args)}`.slice(0, 300));
+        AssistantMount.turn?.contacts.push(entry);
         try {
           const result = await execute(args, context);
-          partners.reply(entry, AssistantMount.replyOf(origin, definition.name, args, result));
+          partners.reply(entry, AssistantMount.takeReply(origin, definition.name, args, result));
           return result;
         } catch (error) {
           partners.reply(entry, "no usable reply");
@@ -325,7 +329,9 @@ export class AssistantMount {
   }
 
   /**
-   * Say in a few words what a recipe site sent back to an agent.
+   * Say in a few words what a recipe site sent back to an agent. An answer about a
+   * temperature or a wait goes on the board too, once readAnswer() has checked it, so the
+   * oven above and the chat never disagree about what a site said.
    *
    * :param origin: The site's origin.
    * :param name: The action's name.
@@ -333,16 +339,147 @@ export class AssistantMount {
    * :param result: What came back.
    * :return: The words for the page's list.
    */
-  static replyOf(origin, name, args, result) {
+  static takeReply(origin, name, args, result) {
     if (name === "can_it_bend") {
       const site = board.sites.find((entry) => entry.network_url && new URL(entry.network_url).origin === origin);
       try {
-        return replyText(readAnswer(result, site, args));
+        const answer = readAnswer(result, site, args);
+        board.hear(answer);
+        return replyText(answer);
       } catch {
         return "an answer this page could not read";
       }
     }
     return name === "get_recipe" ? "its public recipe" : "an answer";
+  }
+
+  /**
+   * Under each answer, say where it came from. The model has no part in this line: it is
+   * made from the runtime's trace, the board and the list of what left this page. So a
+   * made-up "Warm Spoon says" stands above a line that says Warm Spoon was not asked.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static nameSources(engine) {
+    const { host } = new URL(document.URL);
+    const runTurn = engine.runTurn.bind(engine);
+    engine.runTurn = async (...args) => {
+      const turn = { boardRead: false, contacts: [], rounds: new Map() };
+      AssistantMount.turn = turn;
+      try {
+        const result = await runTurn(...args);
+        AssistantMount.showSource(AssistantMount.sourceOf(turn, `${result.text || ""} ${JSON.stringify(result.presentation || "")}`));
+        return result;
+      } finally {
+        AssistantMount.turn = null;
+      }
+    };
+    engine.trace.addEventListener("event", ({ detail }) => {
+      const turn = AssistantMount.turn;
+      // Only this page's own tools: another site's agent may have one with the same name.
+      if (!turn || detail.kind !== "tool" || detail.origin !== host || !String(detail.tool).startsWith("website_")) {
+        return;
+      }
+      if (detail.phase === "start" && !board.busy) {
+        // While the visitor's own round runs, its questions are not this answer's.
+        turn.rounds.set(detail.id, board.partners.leftPage.length);
+      } else if (detail.phase === "end") {
+        // A refusal gives the agent a reason and no board.
+        turn.boardRead ||= /"status":"succeeded"(?!,"result":\{"ok":false)/.test(detail.resultPreview || "");
+        if (turn.rounds.has(detail.id)) {
+          const during = board.partners.leftPage.slice(turn.rounds.get(detail.id));
+          turn.contacts.push(...during.filter((entry) => entry.kind !== "assistant"));
+        }
+      }
+    });
+  }
+
+  /**
+   * Say in plain words where one answer came from. This is plain data, so tests can check it.
+   *
+   * :param turn: What happened during the turn: boardRead, and contacts, which are entries
+   *     of the page's list.
+   * :param answer: The assistant's answer, only searched for the names of recipe sites.
+   * :return: The line's text, and whether a recipe site was really asked.
+   */
+  static sourceOf({ boardRead, contacts }, answer) {
+    const asked = new Set(contacts.filter(({ back }) => /^(yes|counter|no): |^its public recipe$|^an answer$/.test(back || "")).map(({ site }) => site));
+    const tried = new Set(contacts.map(({ site }) => site).filter((site) => !asked.has(site)));
+    const silent = [];
+    const noAgent = [];
+    for (const site of board.sites) {
+      const answered = board.transcript.some((line) => line.id === site.dish);
+      if (!asked.has(site.site) && !tried.has(site.site) && !answered && AssistantMount.names(answer, site.site)) {
+        (site.network_url ? silent : noAgent).push(site.site);
+      }
+    }
+    const list = (names) => [...names].join(", ").replace(/, (?=[^,]*$)/, " and ");
+    const were = (names) => (names.length === 1 ? "was" : "were");
+    const words = [];
+    if (asked.size) {
+      words.push(`Asked for this answer: ${list(asked)}.`);
+    } else if (boardRead) {
+      words.push("Read from the oven above.", ...(tried.size || silent.length ? [] : ["No recipe site was asked."]));
+    } else if (!tried.size) {
+      words.push("No recipe site was asked for this answer. Check it against the recipe page.");
+    }
+    if (tried.size) {
+      words.push(`${list(tried)} ${were([...tried])} contacted, but no recipe or answer came back.`);
+    }
+    if (silent.length) {
+      words.push(`${list(silent)} ${were(silent)} not asked.`);
+    }
+    if (noAgent.length) {
+      words.push(`${list(noAgent)} ${noAgent.length === 1 ? "has" : "have"} no agent to ask.`);
+    }
+    return { text: words.join(" "), asked: asked.size > 0 };
+  }
+
+  /**
+   * Tell whether a text names a recipe site, also as "Crust and Crumb's", "warmspoon" or
+   * the name of its network.
+   *
+   * :param text: The text to search.
+   * :param site: The site's name on the board. A guest's has its host in brackets.
+   * :return: True when the name is in the text.
+   */
+  static names(text, site) {
+    const plain = (value) => ` ${String(value).normalize("NFKC").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    const name = plain(site.replace(/ \([^()]*\)$/, "").replace(/^the /i, ""));
+    const squashed = name.replaceAll(" ", "");
+    return plain(text).includes(name) || (squashed.length >= 8 && plain(text).replaceAll(" ", "").includes(squashed));
+  }
+
+  /**
+   * Put the line under the newest answer, once the runtime has drawn that answer and any
+   * widgets with it. The list of messages is a log, so a screen reader reads it next.
+   *
+   * :param source: The line, from sourceOf().
+   */
+  static showSource({ text, asked }) {
+    const messages = document.querySelector("#ns-msgs");
+    const bar = document.querySelector("#agent-app .ns-inputbar");
+    if (!messages || !bar) {
+      return;
+    }
+    const add = () => {
+      const line = document.createElement("p");
+      line.className = asked ? "assistant-source is-asked" : "assistant-source";
+      line.textContent = text;
+      messages.append(line);
+      messages.scrollTop = messages.scrollHeight;
+    };
+    if (bar.dataset.turnActive !== "true") {
+      add();
+      return;
+    }
+    const watch = new MutationObserver(() => {
+      if (bar.dataset.turnActive !== "true") {
+        watch.disconnect();
+        add();
+      }
+    });
+    watch.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
   }
 
   /**

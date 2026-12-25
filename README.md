@@ -64,7 +64,7 @@ Built against [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-la
 
 - `npm run conformance` runs the organisers' own checker on all five agent sites. Last run: five PASS, on local http, with the checker's scripted model. Full output in [docs/conformance.md](docs/conformance.md).
 - `npm test` runs our own tests, including at least one for each item in section 6 of the spec. They run the real runtime and the built sites in Node, with a scripted model and stand-ins for fetch and the bridge frame, so they do not cover https hosting. `npm run e2e` runs the main flow in a real browser, if Playwright is installed.
-- The chat is **not reliable with a small model**. A 4B open model got 3 of 12 test runs fully right, and sometimes made up a site's answer. No hosted model has been tried. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
+- The chat is **not reliable with a small model**. A 4B open model got 6 of 12 test runs fully right, 5 partly and 1 wrong, on the same six questions we used to tune the wording. So under every answer the page's own code, not the model, prints which recipe sites were really asked. No hosted model has been tried. Everything else on the page works without a model. What went wrong: [docs/real-model.md](docs/real-model.md).
 
 ## Does asking work?
 
