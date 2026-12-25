@@ -78,5 +78,5 @@ To change something after deploying, edit it and run step 4 again.
 - The sites on real https addresses.
 - A hosted model or a real request to Otari. Small open model only: see `docs/real-model.md`.
 - Windows, macOS, Firefox and Safari.
-- `add-voice` with a real voice recording. It was tested with a tone.
+- `add-voice` with a real voice recording. It was tested with generated noise, on Linux. `add-voice.bat` has not been run at all.
 - Nobody has cooked the recipes or used the page for a real dinner.

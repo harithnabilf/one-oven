@@ -1,0 +1,155 @@
+1
+00:00:00,500 --> 00:00:02,300
+This is one oven.
+
+2
+00:00:02,500 --> 00:00:05,200
+Five dishes, from five recipe sites.
+
+3
+00:00:05,500 --> 00:00:07,400
+Dinner is at seven.
+
+4
+00:00:07,700 --> 00:00:10,400
+They want three different temperatures.
+
+5
+00:00:10,600 --> 00:00:13,300
+So only two of five can be ready.
+
+6
+00:00:13,800 --> 00:00:15,900
+I press Ask the cooks.
+
+7
+00:00:16,100 --> 00:00:18,000
+Nothing is sent yet.
+
+8
+00:00:18,200 --> 00:00:22,100
+I can see who it asks, and what it asks.
+
+9
+00:00:22,300 --> 00:00:23,800
+I allow it.
+
+10
+00:00:24,200 --> 00:00:26,800
+Now each recipe's own website answers.
+
+11
+00:00:27,100 --> 00:00:31,100
+The tart can bake cooler, for ten more minutes.
+
+12
+00:00:31,400 --> 00:00:33,800
+The carrots can't wait forty minutes.
+
+13
+00:00:34,000 --> 00:00:35,300
+They offer twenty.
+
+14
+00:00:35,600 --> 00:00:39,200
+The gratin's site can't answer, so it can't move.
+
+15
+00:00:39,600 --> 00:00:41,300
+Five of five.
+
+16
+00:00:41,800 --> 00:00:44,100
+This is what left my page.
+
+17
+00:00:44,300 --> 00:00:45,800
+Four short questions.
+
+18
+00:00:46,000 --> 00:00:47,600
+Not my dinner time.
+
+19
+00:00:47,800 --> 00:00:49,100
+Not my menu.
+
+20
+00:00:49,400 --> 00:00:52,800
+And here is the plan for my fridge.
+
+21
+00:00:53,200 --> 00:00:56,200
+If I lose one shelf, it plans again.
+
+22
+00:00:56,500 --> 00:00:58,300
+One dish does not fit.
+
+23
+00:00:58,500 --> 00:01:00,600
+It tells me which one.
+
+24
+00:01:02,200 --> 00:01:06,400
+With my own AI key, I also get two agents.
+
+25
+00:01:06,600 --> 00:01:08,900
+One public file describes them.
+
+26
+00:01:09,100 --> 00:01:11,700
+They run here, in my browser.
+
+27
+00:01:11,900 --> 00:01:14,300
+I can ask in my own words.
+
+28
+00:01:14,500 --> 00:01:17,700
+Without a key, the oven still works.
+
+29
+00:01:18,300 --> 00:01:20,200
+Do you write recipes?
+
+30
+00:01:20,400 --> 00:01:22,000
+Paste your page.
+
+31
+00:01:22,300 --> 00:01:25,600
+Say how far the dish can bend.
+
+32
+00:01:26,400 --> 00:01:28,300
+Ask it a question.
+
+33
+00:01:28,600 --> 00:01:32,000
+Download a small website that answers for you.
+
+34
+00:01:32,600 --> 00:01:34,200
+Put it online.
+
+35
+00:01:35,000 --> 00:01:38,000
+Now the oven can ask it.
+
+36
+00:01:40,200 --> 00:01:44,000
+Only the cook knows what a recipe can take.
+
+37
+00:01:44,200 --> 00:01:46,600
+Now their website can say it.
+
+38
+00:01:46,900 --> 00:01:48,800
+I'm Harith, from Malaysia.
+
+39
+00:01:49,000 --> 00:01:50,800
+This is One Oven.
