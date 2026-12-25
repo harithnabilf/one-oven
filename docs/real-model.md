@@ -1,6 +1,6 @@
 # Does the assistant work with a real model?
 
-**Partly. We tried two models on the final version.**
+**Partly. We tried two models on the final version.** After those tests we changed only an icon and one line break on the pages.
 
 | Model | Runs | Pass | Partly | Fail |
 | --- | --- | --- | --- | --- |
