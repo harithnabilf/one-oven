@@ -58,11 +58,11 @@ Dinners it lost. Look at one with `node scripts/evaluate.mjs --seed 1900 --case 
 
 | | Median | 95th percentile | Slowest |
 | --- | --- | --- | --- |
-| One exact plan, every option known | 0.05 ms | 0.13 ms | 4.21 ms |
-| All the planning in one `negotiate()` (no network) | 1.60 ms | 15.7 ms | 82.9 ms |
+| One exact plan, every option known | 0.04 ms | 0.13 ms | 0.46 ms |
+| All the planning in one `negotiate()` (no network) | 1.53 ms | 11.3 ms | 72.7 ms |
 
 Every plan above was proved best by the solver. None hit the search limit.
 
 ## The dinner on the front page
 
-The five sample recipes, 3 shelves, oven free from 16:00, dinner at 19:00: 2 of 5 fit with printed times, 5 of 5 after 4 questions. The ceiling is 5. This dinner was picked for the demo, so read the table above for how asking does in general.
+The five sample recipes, 3 shelves, oven free from 14:00, dinner at 19:00: 2 of 5 fit with printed times, 5 of 5 after 4 questions. The ceiling is 5. This dinner was picked for the demo, so read the table above for how asking does in general.
